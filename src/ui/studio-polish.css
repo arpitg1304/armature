@@ -48,30 +48,201 @@ a:focus-visible {
 input[type="range"] {
   accent-color: var(--studio-accent);
 }
-.views {
+/* Keep overlays responsive to the actual canvas as the sidebar resizes. */
+main {
+  container: workspace / size;
+  --inset: clamp(12px, 1.5vw, 22px);
+  --glass: rgb(16 24 30 / 92%);
+  --edge: 1px solid rgb(193 220 231 / 22%);
+  --lift: 0 4px 16px rgb(3 9 13 / 16%);
+}
+.overlay {
+  isolation: isolate;
+  top: var(--inset);
+  left: var(--inset);
+  max-width: calc(100% - 2 * var(--inset));
+  color: #fbfdff;
+  text-shadow: 0 1px 4px #061015;
+}
+.overlay::before {
+  content: "";
+  position: absolute;
+  inset: -32px -76px -44px -32px;
+  background: radial-gradient(
+    ellipse at top left,
+    #071117d9 10%,
+    #07111785 52%,
+    transparent 73%
+  );
+  z-index: -1;
+}
+#workspaceMode {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px;
-  border: 1px solid #445660;
-  border-radius: 11px;
-  background: rgba(21, 28, 34, 0.94);
+  color: #e1ebf1;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.8px;
+}
+#workspaceMode::before {
+  content: "";
+  width: 14px;
+  height: 2px;
+  background: var(--studio-focus);
+}
+.overlay h1 {
+  margin: 5px 0 7px;
+  font-size: 25px;
+  line-height: 1.15;
+  letter-spacing: -0.6px;
+  font-weight: 590;
+}
+.overlay .tag {
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #e0efee;
+  text-shadow: none;
+  border: var(--edge);
+  background: rgb(17 27 32 / 85%);
+  border-radius: 5px;
+  padding: 4px 8px;
+}
+.views,
+.bottom {
+  background: var(--glass);
+  border: var(--edge);
+  border-radius: 12px;
+  box-shadow: var(--lift);
+  backdrop-filter: blur(12px);
+}
+.views {
+  top: var(--inset);
+  right: var(--inset);
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
 }
 .workspaceTools {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 .workspaceTools + .workspaceTools {
-  border-left: 1px solid #445660;
-  padding-left: 8px;
-}
-.views .workspaceViewControl {
-  margin: 0;
+  border-left: var(--edge);
+  padding-left: 6px;
 }
 .views button,
-.views select {
+.views .workspaceViewControl select {
   min-height: 36px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.views button {
+  border-color: transparent;
+  background: transparent;
+  padding: 7px 9px;
+}
+.views button:enabled:hover {
+  background: #33444d;
+}
+.views button.active {
+  background: #32412b;
+}
+.views .workspaceViewControl {
+  margin: 0 4px;
+  font-size: 11px;
+  color: #b5c8d3;
+}
+.views .workspaceViewControl select {
+  min-width: 130px;
+  padding: 6px 8px;
+  background-color: #27353d;
+  border-color: #465760;
+}
+.cameraFeeds {
+  top: calc(var(--inset) + 60px);
+  right: var(--inset);
+  width: clamp(126px, 13cqw, 160px);
+}
+.cameraFeeds .feed,
+#toggleCameraPreviews {
+  border: var(--edge);
+  background: var(--glass);
+  box-shadow: var(--lift);
+  border-radius: 8px;
+}
+.cameraFeeds .feed {
+  margin: 7px 0;
+}
+.cameraFeeds .feed[role="button"]:hover,
+#toggleCameraPreviews:hover {
+  border-color: var(--studio-focus);
+}
+.feed span {
+  font:
+    600 10px/1.2 ui-monospace,
+    monospace;
+  background: var(--glass);
+  border-radius: 4px;
+  letter-spacing: 0.8px;
+}
+#cameraFeedsNote {
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: center;
+  padding: 4px;
+  color: #d6e5ec;
+  background: rgb(14 24 30 / 85%);
+  border-radius: 6px;
+}
+.bottom {
+  inset: auto var(--inset) var(--inset);
+  padding: 12px 16px;
+}
+.bottom .help {
+  left: 0;
+  bottom: calc(100% + 8px);
+  border-radius: 5px;
+  background: rgb(14 24 30 / 80%);
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #e4eef3;
+  pointer-events: none;
+}
+.transport .phase {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 550;
+}
+.phase small {
+  font-weight: 400;
+  color: #b9cbd6;
+  font-variant-numeric: tabular-nums;
+}
+.transport > button {
+  font-size: 13px;
+  min-width: 88px;
+}
+.track {
+  margin-top: 10px;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.stats {
+  margin-top: 9px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: #bed1db;
+  font:
+    11px/1.3 ui-monospace,
+    monospace;
 }
 #studioStatus {
   display: inline-flex;
@@ -79,7 +250,8 @@ input[type="range"] {
   gap: 6px;
   width: fit-content;
   padding: 3px 8px;
-  margin-bottom: 6px;
+  margin-right: 8px;
+  vertical-align: middle;
   border: 1px solid #68808f;
   border-radius: 999px;
   color: #dce8ef;
@@ -196,19 +368,6 @@ input[type="range"] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (min-width: 801px) and (max-width: 1250px) {
-  .views {
-    top: 104px;
-    max-width: calc(100% - 28px);
-  }
-  .cameraFeeds {
-    top: 218px;
-    width: 120px;
-  }
-  .bottom {
-    padding: 14px;
-  }
-}
 @media (max-width: 800px) {
   header {
     padding: 0 14px;
@@ -233,23 +392,6 @@ input[type="range"] {
     min-height: 570px;
     height: 78dvh;
   }
-  .views {
-    top: 140px;
-    left: 12px;
-    right: 12px;
-    max-width: none;
-    justify-content: flex-start;
-  }
-  .views .workspaceTools {
-    flex-wrap: wrap;
-  }
-  .views .workspaceTools + .workspaceTools {
-    border-left: 0;
-    padding-left: 0;
-  }
-  .views .workspaceViewControl select {
-    min-width: 130px;
-  }
   button,
   select {
     min-height: 44px;
@@ -257,28 +399,6 @@ input[type="range"] {
   .views button,
   .views select {
     min-height: 40px;
-  }
-  .bottom {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    padding: 12px;
-  }
-  .transport {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .transport .phase {
-    flex-basis: 100%;
-    min-width: 0;
-  }
-  .transport > button {
-    flex: 1;
-  }
-  .stats {
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 10px;
   }
   .help {
     display: none;
@@ -322,47 +442,93 @@ input[type="range"] {
   }
 }
 
-@media (min-width: 801px) and (max-width: 1250px) {
+@container workspace (width < 940px) {
   .views {
-    top: 128px;
+    top: 98px;
+  }
+  .cameraFeeds {
+    top: 158px;
+  }
+  .overlay h1 {
+    font-size: 21px;
+  }
+  .stats {
+    font-size: 10px;
+  }
+  #memoryHud {
+    top: 158px;
   }
 }
-@media (max-width: 800px) {
+@container workspace (width < 580px) {
   .views {
+    left: var(--inset);
+    max-width: none;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
   }
   .views .workspaceTools {
     display: contents;
   }
   .views .workspaceViewControl {
-    grid-row: 1;
     grid-column: 1 / -1;
+    grid-row: 1;
+    margin: 0 0 0 8px;
   }
   .views .workspaceViewControl select {
     flex: 1;
     min-width: 0;
   }
-  .views #lightingOpen {
-    grid-row: 2;
-    grid-column: 1;
-  }
-  .views #cinema {
-    grid-row: 2;
-    grid-column: 2;
-  }
-  .views #restoreView {
-    grid-row: 2;
-    grid-column: 3;
-  }
-  .views #snapshot {
-    grid-row: 2;
-    grid-column: 4;
-  }
   .views button {
-    padding: 6px 3px;
+    padding: 5px 2px;
     font-size: 11px;
+  }
+  .transport {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .transport .phase {
+    flex-basis: 100%;
+  }
+  .transport > button {
+    flex: 1;
+  }
+  .bottom {
+    padding: 10px 12px;
+  }
+  .cameraFeeds,
+  .help {
+    display: none;
+  }
+  #memoryHud {
+    top: 206px;
+    width: calc(100% - 2 * var(--inset));
+    left: var(--inset);
+  }
+}
+@container workspace (width < 380px) {
+  .overlay .tag {
+    font-size: 10px;
+  }
+  .views {
+    top: 108px;
+  }
+}
+@container workspace (height < 650px) {
+  .cameraFeeds {
+    width: 126px;
+  }
+}
+/* Preserve the first enabled preview when the recorder reduces the canvas. */
+@container workspace (height < 600px) {
+  .cameraFeeds .feed:not([hidden]) ~ .feed {
+    display: none;
+  }
+}
+@container workspace (height < 480px) {
+  .cameraFeeds,
+  .help {
+    display: none;
   }
 }
 

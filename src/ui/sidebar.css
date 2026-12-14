@@ -1,0 +1,258 @@
+#controlPanel {
+  container: sidebar / inline-size;
+  background: #141c23;
+}
+#controlPanel .controlNav {
+  padding: 14px 8px 0;
+  background: #111920;
+}
+#controlPanel .controlTitle {
+  margin: 0 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 19px;
+}
+#controlPanel #findSettings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #c1cfd9;
+  background: #1b2731;
+  border: 1px solid #344451;
+}
+#findSettings svg {
+  width: 15px;
+}
+#findSettings kbd {
+  font: inherit;
+  font-size: 11px;
+  color: #9fb0bd;
+  border-left: 1px solid #40505e;
+  padding-left: 8px;
+}
+#controlPanel .controlNav [role="tablist"] {
+  gap: 0;
+}
+#controlPanel .controlNav [role="tab"] {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  grid-column: auto;
+  min-width: 0;
+  font-size: 11px !important;
+  padding: 8px 0 !important;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  color: #aebfcd;
+}
+#controlPanel [role="tab"] svg {
+  width: 18px;
+  height: 18px;
+}
+#controlPanel .controlNav [aria-selected="true"] {
+  color: var(--studio-focus);
+  background: linear-gradient(transparent, #c3ef7414);
+  border-color: var(--studio-focus);
+}
+#controlPanel .controlNav button:hover,
+#controlPanel #findSettings:hover {
+  background: #283743;
+}
+#controlPanel .controlContent {
+  padding: 16px 16px 28px;
+}
+#controlPanel .buildNavigation {
+  padding: 3px;
+  margin-bottom: 18px;
+  background: #0e161d;
+}
+#controlPanel .buildNavigation button {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 5px 2px;
+  color: #b4c4d1;
+}
+#controlPanel .buildNavigation [aria-pressed="true"] {
+  color: white;
+  background: #314350;
+}
+#controlPanel h2 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  margin-bottom: 12px;
+}
+#controlPanel [role="tabpanel"] > h2:not(:first-child) {
+  margin-top: 22px;
+}
+#controlPanel .sectionKicker {
+  display: none;
+}
+#controlPanel label {
+  font-size: 13px;
+  margin: 11px 0 5px;
+  color: #bdcdd8;
+}
+#controlPanel :is(select, input[type="number"], input[type="text"]) {
+  min-height: 38px;
+  padding: 7px 10px;
+  background-color: #1e2b35;
+  border-color: #3b4e5b;
+  color: #f0f5fa;
+}
+#controlPanel .note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a8bbc9;
+}
+#controlPanel
+  :is(.controlGroup, [role="tabpanel"] > details, #robotBookmarks > details) {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #32414d;
+  border-radius: 0;
+  background: none;
+  padding: 13px 0;
+}
+#controlPanel
+  :is(.controlGroup, [role="tabpanel"] > details, #robotBookmarks > details)
+  > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  list-style: none;
+  font-size: 14px;
+  color: #e5edf3;
+}
+#controlPanel summary::-webkit-details-marker {
+  display: none;
+}
+#controlPanel
+  :is(.controlGroup, [role="tabpanel"] > details, #robotBookmarks > details)
+  > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid #9db2c0;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 5px 3px;
+}
+#controlPanel
+  :is(
+    .controlGroup,
+    [role="tabpanel"] > details,
+    #robotBookmarks > details
+  )[open]
+  > summary::after {
+  transform: rotate(225deg);
+  margin-top: 6px;
+}
+#controlPanel summary:hover {
+  color: var(--studio-focus);
+}
+#controlPanel .setupFields {
+  margin-bottom: 16px;
+}
+#controlPanel #openPhysics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: #202e38;
+}
+#controlPanel #openPhysics:hover {
+  border-color: var(--studio-focus);
+}
+#activeContacts {
+  margin-left: auto;
+  color: var(--studio-focus);
+}
+#activeContacts[data-pending]::after {
+  content: " · Reset to apply changes";
+  color: #ffcf87;
+}
+#settingsSearch {
+  color: #edf4fa;
+  background: #17212a;
+  border: 1px solid #425563;
+  border-radius: 14px;
+  width: min(440px, 94vw);
+  padding: 12px;
+  box-shadow: 0 20px 64px #0008;
+}
+#settingsSearch::backdrop {
+  background: #050b11a8;
+}
+#settingsSearch form,
+#settingsSearch button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#settingsSearch input {
+  min-width: 0;
+  flex: 1;
+  background: #101820;
+  color: white;
+  border: 1px solid #526777;
+  padding: 10px;
+  font-size: 15px;
+}
+#settingsSearch .matches {
+  overflow: auto;
+  max-height: 50vh;
+  margin-top: 8px;
+  padding: 6px;
+}
+#settingsSearch .matches button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  background: none;
+  border: none;
+  font-size: 14px;
+  padding: 10px;
+}
+#settingsSearch .matches button:is(:hover, :focus) {
+  background: #30414e;
+}
+#settingsSearch small {
+  color: var(--studio-focus);
+}
+@container sidebar (max-width:335px) {
+  #controlPanel .controlNav [role="tablist"] {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #controlPanel .controlNav [role="tab"] {
+    flex-direction: row;
+    font-size: 12px !important;
+    min-height: 36px;
+  }
+  #controlPanel .controlContent {
+    padding: 12px;
+  }
+}
+
+#controlPanel .foundSetting {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 3px;
+}
+#controlPanel #openRecorderSidebar {
+  margin-bottom: 16px;
+}
+#controlPanel #composerPresets > button:last-child {
+  margin-top: 14px;
+}

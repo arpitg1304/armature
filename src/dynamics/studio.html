@@ -1,0 +1,76 @@
+<section id="dynamics" aria-label="MuJoCo Studio">
+  <header>
+    <b>ARMATURE <em>/</em></b> Dynamics Studio
+  </header>
+  <aside>
+    <div class="engine"><strong>MuJoCo</strong><span>4.1.0 · WASM</span></div>
+    <h2>Bench setup</h2>
+    <label for="dynRobot">Robot</label>
+    <select id="dynRobot">
+      <option value="panda">Franka Panda · 7 DOF</option>
+      <option value="so101">SO-101 · 5 DOF</option>
+    </select>
+    <label for="dynMode">Control</label>
+    <select id="dynMode">
+      <option value="demo">Pick and place · 60 g</option>
+      <option value="manual">Joint targets</option>
+    </select>
+    <div id="dynTargets" hidden></div>
+    <h2>Measurements</h2>
+    <dl>
+      <dt>Object height</dt>
+      <dd id="dynHeight">—</dd>
+      <dt>Distance to goal</dt>
+      <dd id="dynError">—</dd>
+      <dt>Gripper opening</dt>
+      <dd id="dynJaw">—</dd>
+      <dt>Object contacts</dt>
+      <dd id="dynContacts">—</dd>
+      <dt>Normal load</dt>
+      <dd id="dynLoad">—</dd>
+    </dl>
+    <p>
+      Height is measured at the block centre. Load sums normal forces on the
+      block in the last physics substep.
+    </p>
+    <details>
+      <summary>Model &amp; provenance</summary>
+      <p id="dynInfo"></p>
+      <code id="dynHash"></code>
+      <p id="dynSource"></p>
+      <details>
+        <summary>Model license</summary>
+        <pre id="dynLicense"></pre>
+      </details>
+    </details>
+    <button id="dynExport" disabled>Export state trace ↓</button>
+  </aside>
+  <div class="dynViews" role="group" aria-label="Camera view">
+    <button data-lens="" aria-pressed="true">Orbit</button
+    ><button data-lens="overhead" aria-pressed="false">Overhead</button
+    ><button data-lens="wrist" aria-pressed="false">Wrist</button>
+  </div>
+  <div class="dynTransport">
+    <div class="dynLine">
+      <strong id="dynStatus" role="status">Loading physics…</strong
+      ><output id="dynClock"></output>
+    </div>
+    <progress
+      id="dynProgress"
+      value="0"
+      max="1"
+      aria-label="Demo progress"
+    ></progress>
+    <div class="dynLine">
+      <select id="dynSpeed" aria-label="Playback speed">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select>
+      <button id="dynReset" disabled>Reset</button
+      ><button id="dynStep" disabled>Step</button
+      ><button id="dynRun" disabled>▶ Run</button>
+    </div>
+  </div>
+</section>

@@ -38,6 +38,14 @@ jobs:
       - run: npm run test:comfort
         env:
           CI: true
+      - name: Check Studio projects and offline workcells
+        env:
+          CI: true
+        run: |
+          npm run test:contract
+          npm run test:library
+          npm run test:industrial
+          npm run test:fastening
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

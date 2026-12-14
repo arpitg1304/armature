@@ -1,3 +1,6 @@
+import { machinedMesh } from "../scenes/machined.js";
+import { LIBRARY } from "../authoring/library.js";
+import { installPartInertia } from "./part-inertia.js";
 import { Yn, R, M4, Of } from "../../vendor/cannon-es.js";
 var OBJECT_TYPES = {
   insertion_peg: {
@@ -60,7 +63,9 @@ var OBJECT_TYPES = {
 };
 function getObjectSpec(u, a = 0) {
   let l = u === "mixed" ? ["blocks", "pegs", "bottles"][a % 3] : u;
-  if (!OBJECT_TYPES[l] || l === "mixed")
+  if (Object.hasOwn(LIBRARY, l))
+    return { id: l, ...JSON.parse(JSON.stringify(LIBRARY[l])), library: true };
+  if (!Object.hasOwn(OBJECT_TYPES, l) || l === "mixed")
     throw Error("Unknown object type: " + u);
   return { id: l, ...OBJECT_TYPES[l] };
 }
@@ -81,6 +86,7 @@ function addObjectCollisionShapes(u, a, l) {
     for (let x of [-0.019, 0.019])
       u.addShape(m(0.021, 0.006), new R(0, x * l, 0));
   } else u.addShape(m(a.radius, a.height));
+  installPartInertia(u, a, l);
 }
 function createObjectVisual(u, a, l) {
   let v = new u.Group(),
@@ -101,9 +107,12 @@ function createObjectVisual(u, a, l) {
         (V.receiveShadow = !0),
         v.add(V));
     };
+  if (a.grid) return machinedMesh(u, a, m);
   if (a.kind === "compound")
     for (let z of a.parts) {
-      let j = new u.Mesh(new u.BoxGeometry(...z.size), m);
+      const material = z.color ? m.clone() : m;
+      if (z.color) material.color.set(z.color);
+      let j = new u.Mesh(new u.BoxGeometry(...z.size), material);
       (j.position.fromArray(z.offset),
         (j.castShadow = !0),
         (j.receiveShadow = !0),

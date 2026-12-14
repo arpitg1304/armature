@@ -14,6 +14,7 @@ function createExperimentConfig({
       "task",
       "object",
       "physicsMode",
+      "contactModel",
       "effortScale",
       "seed",
       "mass",
@@ -23,10 +24,10 @@ function createExperimentConfig({
       "rgb",
     ],
     d = document.createElement("details");
-  ((d.open = !0),
+  ((d.open = false),
     (d.innerHTML =
       '<summary>Experiment recipe</summary><label for="experimentName">Name</label><input id="experimentName" maxlength="80" value="My experiment"><div class="fieldPair"><button id="experimentSave" type="button">Save recipe</button><button id="experimentLoad" type="button">Load recipe</button></div><input id="experimentFile" type="file" accept=".json,application/json" hidden><p class="note">Portable setup: task, robot, seed, physics controls, lighting and cameras. Loading resets the task. Episodes and runtime state are not included.</p><p id="experimentStatus" class="note" role="status" aria-live="polite"></p>'),
-    o("panel-experiment").prepend(d));
+    o("episodeSettings").after(d));
   function f() {
     return {
       format: "armature-experiment",
@@ -56,6 +57,8 @@ function createExperimentConfig({
       P.controller !== "scripted-IK-v1"
     )
       throw Error("Invalid recipe name or controller.");
+    if (P.controls && !("contactModel" in P.controls))
+      P.controls.contactModel = "legacy";
     for (let y of h) {
       let O = o(y);
       if (!O) continue;

@@ -1,5 +1,15 @@
+import { fingerPad } from "../robots/finger-pads.js";
+import { createCannonWorld } from "./world.js";
+import { resolveScene } from "./scene-config.js";
+import {
+  CONTROL_HZ,
+  FAST_HZ,
+  FAST_SUBSTEPS,
+  capabilities,
+  simulationFrame,
+} from "./runtime.js";
 import { getRobotModel } from "../robots/models.js";
-import { K1, R, Ja, Qa, re, Yn, Of, Zn, xt } from "../../vendor/cannon-es.js";
+import { R, Ja, Qa, re, Yn, Of, Zn, xt } from "../../vendor/cannon-es.js";
 import {
   getObjectSpec,
   addObjectCollisionShapes,
@@ -23,6 +33,8 @@ function seededRandom(u) {
 }
 var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
   RobotEnvironment = class {
+    static supportsMatchedScene = true;
+
     constructor(u, a = "panda") {
       ((this.T = u),
         (this.model = getRobotModel(a)),
@@ -165,74 +177,28 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
       }
       return (this.fk(), { q: x, residual: z });
     }
+    get capabilities() {
+      return capabilities(this.model.id);
+    }
+    frame() {
+      return simulationFrame(this);
+    }
     reset(u = {}) {
-      if (u.physicsMode === "dynamic" && this.model.id !== "panda")
-        throw Error("Dynamics mode supports Panda only.");
-      if (
-        u.physicsMode !== void 0 &&
-        !["kinematic", "dynamic"].includes(u.physicsMode)
-      )
-        throw Error("Unknown physics mode");
-      if (((this.dynamics = null), u.robotId && u.robotId !== this.model.id))
-        throw Error("Create an environment for the requested robot.");
-      ((this.config = {
-        physicsMode: "kinematic",
-        effortScale: 1,
-        robotId: this.model.id,
-        sizeScale: this.model.sizeScale,
-        seed: 1,
-        task: "transfer",
-        object: "blocks",
-        friction: 0.8,
-        mass: 0.06,
-        randomize: !1,
-        maxSteps: 1800,
-        ...u,
-      }),
-        this.config.task === "insert" &&
-          ((this.config.object = "insertion_peg"),
-          (this.config.objectCount = 1)),
-        (this.insertionFixture = null));
+      this.config = resolveScene(this.model, u);
+      this.dynamics = null;
+      this.insertionFixture = null;
+      const { objectMasses, goalPositions } = this.config;
       let a = seededRandom(this.config.seed);
-      ((this.world = new K1({ gravity: new R(0, -9.81, 0) })),
-        (this.world.solver.iterations = 45),
-        (this.world.solver.tolerance = 1e-8),
-        (this.world.allowSleep = !1),
-        (this.world.defaultContactMaterial.friction = this.config.friction),
-        (this.world.defaultContactMaterial.restitution = 0.02),
-        (this.world.defaultContactMaterial.contactEquationStiffness = 1e7),
-        (this.world.defaultContactMaterial.contactEquationRelaxation = 4),
-        (this.objectMat = new Ja("objects")),
-        (this.padMat = new Ja("pads")),
-        this.world.addContactMaterial(
-          new Qa(this.objectMat, this.padMat, {
-            friction: this.config.padFriction ?? 2.8,
-            restitution: 0,
-            contactEquationStiffness: 1e6,
-            contactEquationRelaxation: 4,
-          }),
-        ),
-        this.world.addContactMaterial(
-          new Qa(this.objectMat, this.objectMat, {
-            friction: this.config.friction,
-            restitution: 0,
-          }),
-        ));
-      let l = new re({
-        mass: 0,
-        shape: new Yn(new R(1.4, 0.065, 0.925)),
-        position: new R(0, -0.065, 0),
-        material: this.objectMat,
-      });
-      (this.world.addBody(l),
-        (this.objects = []),
-        (this.objectSpecs = []),
-        (this.goals = []));
+      Object.assign(this, createCannonWorld(this.config));
+      this.objects = [];
+      this.objectSpecs = [];
+      this.goals = [];
       for (let m = 0; m < (this.config.objectCount ?? 3); m++) {
         let x = this.config.sizeScale ?? 1,
           w = getObjectSpec(this.config.object, m),
           z = new re({
             mass:
+              objectMasses?.[m] ??
               this.config.mass * (this.config.randomize ? 0.75 + 0.5 * a() : 1),
             material: this.objectMat,
             linearDamping: 0.08,
@@ -278,7 +244,7 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
               (w.height * x) / 2 + 0.001,
               (m - 1) * this.model.rowSpacing * 0.65,
             ]),
-          this.goals.push(N));
+          this.goals.push(goalPositions?.[m].slice() ?? N));
       }
       if (this.config.task === "insert") {
         let m = this.config.sizeScale,
@@ -363,14 +329,15 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
             new Yn(new R(0.03, 0.055, 0.024)),
             "hand",
           ),
-          this.fingers.forEach((m, x) =>
+          this.fingers.forEach((m, x) => {
+            const pad = fingerPad(u.composition?.fingerPads, x);
             this.addProxy(
               m.link,
-              new this.T.Vector3(0, x ? -0.004 : 0.004, 0.036),
-              new Yn(new R(0.012, 0.004, 0.022)),
+              new this.T.Vector3(...pad.center),
+              new Yn(new R(...pad.half)),
               "finger" + x,
-            ),
-          )),
+            );
+          })),
         (this.reachGoal = this.model.reach.map(
           (m, x) =>
             m +
@@ -388,7 +355,7 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
         (this.truncated = !1),
         (this.lastReward = 0),
         (this.previousDistance = this.distance()));
-      for (let m = 0; m < 30; m++) this.world.step(1 / 240);
+      for (let m = 0; m < 30; m++) this.world.step(1 / FAST_HZ);
       return (
         this.config.physicsMode === "dynamic" &&
           (this.dynamics = createPandaDynamics(this, {
@@ -441,8 +408,8 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
             ),
       );
       let a = this.q.slice();
-      for (let x = 0; x < (this.dynamics?.substeps || 8); x++) {
-        let w = this.dynamics?.dt || 0.004166666666666667;
+      for (let x = 0; x < (this.dynamics?.substeps || FAST_SUBSTEPS); x++) {
+        let w = this.dynamics?.dt || 1 / FAST_HZ;
         if (this.dynamics) {
           (this.dynamics.before(), this.world.step(w), this.dynamics.read());
           continue;
@@ -487,7 +454,7 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
         }
         this.world.step(w);
       }
-      ((this.qdot = this.q.map((x, w) => (x - a[w]) * 30)),
+      ((this.qdot = this.q.map((x, w) => (x - a[w]) * CONTROL_HZ)),
         this.steps++,
         (this.contacts = this.world.contacts.filter(
           (x) => this.objects.includes(x.bi) || this.objects.includes(x.bj),
@@ -611,6 +578,7 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
     info() {
       return {
         robotId: this.model.id,
+        contactModel: this.config.contactModel ?? "legacy",
         physicsMode: this.dynamics ? "dynamic" : "kinematic",
         ...(this.dynamics ? { dynamics: this.dynamics.info() } : {}),
         ...(this.insertionFixture
@@ -624,8 +592,8 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
         contacts: this.contacts,
         goalDistance: this.distance(),
         step: this.steps,
-        physicsHz: this.dynamics ? this.config.physicsHz : 240,
-        controlHz: 30,
+        physicsHz: this.dynamics ? this.config.physicsHz : FAST_HZ,
+        controlHz: CONTROL_HZ,
       };
     }
     expertPlan(u = null) {

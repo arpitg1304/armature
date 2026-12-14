@@ -1,0 +1,251 @@
+body {
+  --dock: 320px;
+  --head: 54px;
+  --lime: #c3ef74;
+  background: #101820;
+}
+body > header,
+body > .app > *:not(main),
+body > .app > main > *:not(#canvas),
+body > #recorder,
+body > #studioNotification {
+  display: none !important;
+}
+body .app {
+  display: contents !important;
+}
+body .app > main {
+  display: block !important;
+  position: fixed !important;
+  inset: var(--head) 0 0 var(--dock);
+  width: auto !important;
+  height: auto !important;
+  min-width: 0;
+  min-height: 0;
+}
+#dynamics {
+  color: #edf5fa;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#dynamics header {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--head);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #35434d;
+  padding: 0 20px;
+  color: #bac9d5;
+  background: #111920;
+  font-size: 13px;
+}
+#dynamics header b {
+  letter-spacing: 3px;
+  color: white;
+}
+#dynamics em {
+  color: var(--lime);
+}
+#dynamics aside {
+  position: fixed;
+  inset: var(--head) auto 0 0;
+  width: var(--dock);
+  background: #151e26;
+  border-right: 1px solid #344553;
+  padding: 22px 20px;
+  overflow: auto;
+}
+#dynamics h2 {
+  font-size: 17px;
+  letter-spacing: -0.25px;
+  text-transform: none;
+  color: white;
+  margin: 24px 0 12px;
+  border-top: 1px solid #33424d;
+  padding-top: 18px;
+}
+.engine,
+.dynLine,
+#dynTargets label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.engine strong {
+  font-size: 22px;
+  letter-spacing: -0.8px;
+}
+.engine span {
+  background: #253b32;
+  color: var(--lime);
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+#dynamics label,
+#dynamics p,
+#dynamics dt {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #b4c6d2;
+  margin: 12px 0 5px;
+  overflow-wrap: anywhere;
+}
+#dynamics button,
+#dynamics select {
+  font-size: 14px;
+  border: 1px solid #405361;
+  background: #20303c;
+  color: #f1f6fa;
+  border-radius: 7px;
+  padding: 9px 12px;
+  min-height: 38px;
+}
+#dynamics button:enabled:hover {
+  border-color: var(--lime);
+}
+#dynamics aside select,
+#dynExport {
+  width: 100%;
+}
+#dynExport {
+  margin: 20px 0 0;
+}
+#dynamics dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+#dynamics dt,
+#dynamics dd {
+  margin: 0;
+}
+#dynamics dd {
+  text-align: right;
+  font-weight: 600;
+}
+#dynamics details {
+  margin: 14px 0;
+  background: none;
+  padding: 12px;
+  border: 1px solid #354754;
+}
+#dynamics code,
+#dynamics pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  color: #adc1cf;
+}
+#dynTargets input {
+  width: 100%;
+  accent-color: var(--lime);
+  margin: 0;
+}
+.dynTransport,
+.dynViews {
+  position: fixed;
+  z-index: 5;
+  background: #111c24f5;
+  border: 1px solid #405160;
+  box-shadow: 0 6px 24px #0003;
+  border-radius: 12px;
+}
+.dynTransport {
+  bottom: 20px;
+  left: calc((100% + var(--dock)) / 2);
+  transform: translateX(-50%);
+  width: min(660px, calc(100% - var(--dock) - 40px));
+  padding: 16px 20px;
+}
+.dynLine {
+  flex-wrap: wrap;
+}
+#dynSpeed {
+  width: auto;
+  margin-right: auto;
+}
+#dynProgress {
+  width: 100%;
+  height: 5px;
+  border: none;
+  accent-color: var(--lime);
+  margin: 14px 0;
+}
+#dynClock {
+  color: #b3c9d8;
+  font-size: 13px;
+}
+#dynamics #dynRun {
+  background: var(--lime);
+  color: #152306;
+  font-weight: 650;
+  min-width: 108px;
+}
+.dynViews {
+  top: calc(var(--head) + 18px);
+  right: 20px;
+  padding: 4px;
+  display: flex;
+  gap: 4px;
+}
+#dynamics .dynViews button {
+  background: none;
+  border: none;
+  font-size: 13px;
+}
+#dynamics .dynViews [aria-pressed="true"] {
+  background: #324350;
+  color: var(--lime);
+}
+@media (max-width: 900px) {
+  body {
+    --dock: 250px;
+  }
+  #dynamics aside {
+    padding: 14px;
+  }
+  .dynTransport {
+    padding: 12px;
+  }
+  #dynamics button {
+    padding: 6px;
+  }
+}
+@media (max-width: 680px) {
+  body {
+    --dock: 0px;
+    --head: 44px;
+  }
+  body .app > main {
+    bottom: 44vh;
+  }
+  #dynamics aside {
+    inset: 56vh 0 0;
+    width: auto;
+    padding: 12px 20px;
+  }
+  .dynTransport {
+    bottom: 45vh;
+    width: 96%;
+    padding: 8px;
+  }
+  .dynViews {
+    top: 48px;
+    right: 6px;
+  }
+  #dynProgress {
+    margin: 5px 0;
+  }
+  #dynamics #dynRun {
+    min-width: 66px;
+  }
+  .dynLine {
+    gap: 4px;
+  }
+}

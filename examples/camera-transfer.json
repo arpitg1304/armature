@@ -1,0 +1,235 @@
+{
+  "format": "armature-project",
+  "version": 1,
+  "name": "Blue block with calibrated RGB-D",
+  "robotId": "panda",
+  "physicsMode": "kinematic",
+  "seed": 42,
+  "sceneTheme": "kitting",
+  "entities": [
+    {
+      "name": "Blue block",
+      "id": "part-1",
+      "role": "part",
+      "type": "blocks",
+      "dimensions": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        0.02,
+        0.02,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "mass": 0.06,
+      "friction": 0.8,
+      "color": "#488de8"
+    },
+    {
+      "name": "Goal",
+      "id": "target-1",
+      "role": "zone",
+      "type": "zone",
+      "dimensions": [
+        0.075,
+        0.006,
+        0.075
+      ],
+      "position": [
+        0.19,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "mass": 0.06,
+      "friction": 0.8,
+      "color": "#db7757"
+    }
+  ],
+  "assets": {},
+  "task": {
+    "name": "Transfer",
+    "stages": [
+      {
+        "id": "stage-0",
+        "kind": "grasp",
+        "name": "Grasp",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-1",
+        "kind": "lift",
+        "name": "Lift",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-2",
+        "kind": "move",
+        "name": "Transport",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-3",
+        "kind": "place",
+        "name": "Lower into target",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-4",
+        "kind": "release",
+        "name": "Release & settle",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 1,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-5",
+        "kind": "retreat",
+        "name": "Withdraw",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      }
+    ],
+    "protectDistractors": true,
+    "blocks": [
+      {
+        "id": "pick-1",
+        "kind": "pickPlace",
+        "name": "Pick & place",
+        "object": "part-1",
+        "target": "target-1"
+      }
+    ]
+  },
+  "cameras": {
+    "version": "armature-cameras-v1",
+    "cameras": [
+      {
+        "enabled": true,
+        "width": 640,
+        "height": 480,
+        "near": 0.006,
+        "far": 8,
+        "exposureEV": 0,
+        "id": "overhead",
+        "mount": "world",
+        "position": [
+          0.08,
+          1.12,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ],
+        "fov": 37
+      },
+      {
+        "enabled": true,
+        "width": 160,
+        "height": 120,
+        "near": 0.006,
+        "far": 8,
+        "exposureEV": 0,
+        "id": "wrist",
+        "mount": "hand",
+        "position": [
+          0.055,
+          0,
+          0.035
+        ],
+        "rotation": [
+          -180,
+          38.15722658736903,
+          180
+        ],
+        "fov": 75
+      },
+      {
+        "enabled": false,
+        "width": 320,
+        "height": 240,
+        "near": 0.006,
+        "far": 8,
+        "exposureEV": 0,
+        "id": "custom",
+        "mount": "world",
+        "position": [
+          0.55,
+          0.55,
+          0.7
+        ],
+        "rotation": [
+          -36.0760115563686,
+          31.46456846847539,
+          20.821473958264846
+        ],
+        "fov": 55
+      }
+    ]
+  }
+}

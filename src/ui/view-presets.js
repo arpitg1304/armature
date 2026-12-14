@@ -10,7 +10,20 @@ export function createViewPresets({ read, write, getEnv }) {
     const next = copy(current);
     next.cinema = false;
     const small = env.model.id === "so101";
-    if (name === "gripper") {
+    if (name === "fixture") {
+      const project = env.config.composition;
+      const block = project?.task.blocks?.find((b) => b.kind === "fasten");
+      const fixture =
+        project?.entities.find((e) => e.id === block?.target) ??
+        project?.entities.find((e) => e.role === "fixture");
+      const [x, y, z] = fixture?.position ?? env.tcp().toArray();
+      next.target = [x + 0.025, y + 0.044, z + 0.025];
+      next.azimuth = 1.12;
+      next.inclination = 0.94;
+      next.distance = fixture
+        ? Math.max(0.56, 3.35 * Math.max(...fixture.dimensions) * fixture.scale)
+        : 0.55;
+    } else if (name === "gripper") {
       next.target = env.tcp().toArray();
       next.azimuth = 0.8;
       next.inclination = 1.08;

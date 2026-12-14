@@ -50,3 +50,69 @@ console.log(
   result.steps,
   "steps, including final measured placement/release checks.",
 );
+
+// The same unmodified scene must permit an external policy past the scripted timeout.
+const missed = JSON.parse(
+  await fs.readFile("examples/missed-grasp.json", "utf8"),
+);
+const policyEnv = new context.testAPI.RobotEnvironment(context.THREE, "panda");
+const config = {
+  composition: missed,
+  controller: "external",
+  seed: 42,
+  maxSteps: 60,
+};
+policyEnv.reset(config);
+assert.equal(policyEnv.taskRunner, null);
+const goal = policyEnv.policyEvaluator.objective;
+assert(Object.isFrozen(goal.goals[0]));
+for (let tick = 1; tick <= 60; tick++) {
+  const idle = policyEnv.step(policyEnv.q.slice());
+  assert.equal(idle.terminated, false);
+  assert.equal(idle.truncated, tick === 60);
+}
+const changed = structuredClone(missed);
+changed.task.stages[0].timeout = 10;
+policyEnv.reset({ ...config, composition: changed });
+assert.deepEqual(policyEnv.policyEvaluator.objective, goal);
+const body = policyEnv.objects[0];
+const evaluator = policyEnv.policyEvaluator;
+body.position.set(...policyEnv.goals[0]);
+for (let tick = 1; tick < goal.holdTicks; tick++) assert(!evaluator.update());
+body.angularVelocity.x = 2;
+assert(!evaluator.update());
+assert.equal(evaluator.stable, 0);
+body.angularVelocity.x = 0;
+for (let tick = 1; tick <= goal.holdTicks; tick++)
+  assert.equal(evaluator.update(), tick === goal.holdTicks);
+const protectedScene = structuredClone(missed);
+protectedScene.entities.push({
+  ...protectedScene.entities[0],
+  id: "extra",
+  role: "distractor",
+  position: [0.03, 0.02, 0.15],
+});
+policyEnv.reset({ ...config, composition: protectedScene });
+policyEnv.objects[1].position.x += 0.03;
+assert(policyEnv.step(policyEnv.q.slice()).truncated);
+assert.match(policyEnv.policyEvaluator.failure, /15 mm/);
+assert.throws(
+  () =>
+    policyEnv.reset({
+      ...config,
+      composition: {
+        ...missed,
+        task: { ...missed.task, blocks: [], stages: [] },
+      },
+    }),
+  /pickPlace/,
+);
+policyEnv.reset({ composition: missed });
+assert.equal(policyEnv.policyEvaluator, null);
+while (!policyEnv.truncated && !policyEnv.terminated)
+  policyEnv.step(policyEnv.taskRunner.action());
+assert.equal(policyEnv.steps, 31);
+assert.equal(policyEnv.taskRunner.status, "failed");
+console.log(
+  "PASS: independent placement, settling, budget and protected distractor checks.",
+);

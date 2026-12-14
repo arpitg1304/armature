@@ -1,3 +1,12 @@
+import { gridCoordinate } from "../scenes/industrial.js";
+import { openLibrary } from "./library-dialog.js";
+import { libraryIndex, tabletopSlot } from "./library-catalog.js";
+import { LIBRARY } from "./library.js";
+import { entityDefaults } from "./operations.js";
+import { editConditions } from "./condition-editor.js";
+import { authoredConfig } from "./config.js";
+import { createProposalView } from "./proposal-view.js";
+import { authoring } from "./contract.js";
 import { Ul } from "../../vendor/three-addons.js";
 import { createImportDialog } from "./import-dialog.js";
 import {
@@ -43,6 +52,7 @@ var sn = (s) =>
   Bn = (s, e, t) =>
     `<option value="${sn(s)}" ${s === t ? "selected" : ""}>${sn(e)}</option>`;
 function createSceneBuilder(s) {
+  let saveConditions;
   let {
       T: e,
       scene: t,
@@ -68,18 +78,13 @@ function createSceneBuilder(s) {
   ((D.className = "buildNavigation"),
     D.setAttribute("aria-label", "Setup workspace"),
     (D.innerHTML =
-      '<button id="buildPresets" aria-pressed="true">Presets</button><button id="buildScene" aria-pressed="false">Scene composer</button><button id="buildTask" aria-pressed="false">Task builder</button>'),
+      '<button id="buildPresets" aria-pressed="true">Presets</button><button id="buildScene" aria-pressed="false" title="Scene composer">Composer</button><button id="buildTask" aria-pressed="false">Task builder</button>'),
     y.prepend(D));
   let L = document.createElement("div");
   ((L.id = "builderPanel"),
     (L.className = "builderPanel"),
     (L.hidden = !0),
     y.append(L));
-  let g = document.createElement("div");
-  ((g.className = "buildEntry"),
-    (g.innerHTML =
-      '<b>Build your own experiment</b><p>Arrange parts and fixtures, then define the steps and success conditions.</p><button id="buildOpen" class="wide">Open scene composer \u2192</button>'),
-    O.prepend(g));
   let q = document.createElement("div");
   ((q.id = "buildInspector"),
     (q.className = "buildInspector"),
@@ -98,7 +103,10 @@ function createSceneBuilder(s) {
     T.setAttribute("role", "status"),
     T.setAttribute("aria-live", "polite"));
   let C = document.querySelector("main");
-  C.append(q, F, T);
+  const reviewLabel = document.createElement("div");
+  reviewLabel.className = "buildToolbar reviewLabel";
+  reviewLabel.hidden = true;
+  C.append(q, F, T, reviewLabel);
   let M = document.createElement("input");
   ((M.type = "file"),
     (M.accept = ".json,application/json"),
@@ -159,7 +167,7 @@ function createSceneBuilder(s) {
     ((I.textContent = "Open saved draft"),
       (I.className = "wide"),
       (I.onclick = () => qe(() => Xs(JSON.parse(Ee)))),
-      g.append(I));
+      O.append(I));
   }
   let Q = () => le?.entities.find((I) => I.id === xe),
     A = () => se !== "presets" && !y.hidden,
@@ -251,7 +259,68 @@ function createSceneBuilder(s) {
   function _e() {
     (Ot.push(Kn(le)), Ot.length > 40 && Ot.shift(), (Ze = []));
   }
+  let review = null;
+  function endReview() {
+    if (!review) return;
+    review.view.dispose();
+    review = null;
+    jt();
+  }
+  function reviewPatch(request, onInvalidated) {
+    const result = previewPatch(request);
+    if (!result.ok || !result.changes.length) return result;
+    endReview();
+    const view = createProposalView(e, i(), le, result.project);
+    review = { view, onInvalidated };
+    jt();
+    return {
+      ...result,
+      counts: view.counts,
+      warnings: [
+        ...result.warnings,
+        ...view.warnings.map((message) => ({
+          code: "preview_warning",
+          path: "",
+          message,
+          remedy: "",
+        })),
+      ],
+    };
+  }
+  function reviewMode(mode) {
+    if (!review) return;
+    review.view.setMode(mode);
+    jt();
+  }
+  function comparing() {
+    return !!review && review.view.mode !== "before" && se !== "presets";
+  }
+  function drawReview(draw) {
+    if (!comparing()) return draw();
+    const state = f();
+    if (
+      state.running ||
+      state.training ||
+      state.recording ||
+      state.replay ||
+      Nt
+    )
+      return draw();
+    return review.view.render(
+      t,
+      [E, W, J, ...o(), ...h().map((item) => item.root)],
+      draw,
+    );
+  }
+  function invalidateReview() {
+    const notify = review?.onInvalidated;
+    endReview();
+    notify?.();
+  }
+  const draftListeners = new Set();
   function bt() {
+    invalidateReview();
+    for (const listener of draftListeners) listener();
     ((ke = !0), fe++);
     try {
       (localStorage.setItem("armature.authoring.v1", JSON.stringify(le)),
@@ -275,28 +344,7 @@ function createSceneBuilder(s) {
         : bt());
   }
   function ut() {
-    return {
-      robotId: le.robotId,
-      physicsMode: le.physicsMode,
-      task: "transfer",
-      composition: Kn(le),
-      randomize: !1,
-      seed: le.seed || 1,
-      maxSteps: Math.min(
-        24e3,
-        Math.max(
-          1800,
-          Math.ceil(
-            (le.task.stages.reduce(
-              (I, k) => I + k.timeout * (k.retries + 1),
-              0,
-            ) +
-              20) *
-              30,
-          ),
-        ),
-      ),
-    };
+    return authoredConfig(le);
   }
   function Pt() {
     if (f().training || f().replay || f().recording)
@@ -329,13 +377,78 @@ function createSceneBuilder(s) {
     } catch (re) {
       throw ((le = te), re);
     }
-    (Ot.push(te),
-      Ot.length > 40 && Ot.shift(),
-      (Ze = []),
-      Pt(),
-      bt(),
-      it(),
-      Ce(k));
+    commitEdit(te, k);
+  }
+  function commitEdit(previous, message) {
+    // The inspector reads both stacks when rendering undo and redo controls.
+    // Stage their new values together and persist only after the scene renders.
+    const undo = Ot,
+      redo = Ze;
+    Ot = [...undo, previous].slice(-40);
+    Ze = [];
+    try {
+      Pt();
+      it();
+    } catch (error) {
+      Ot = undo;
+      Ze = redo;
+      le = previous;
+      Pt();
+      it();
+      throw error;
+    }
+    bt();
+    Ce(message);
+  }
+  function patchError(code, message, remedy) {
+    return {
+      ok: false,
+      errors: [{ code, path: "", message, remedy }],
+      warnings: [],
+      changes: [],
+    };
+  }
+  function previewPatch(request) {
+    if (!le || se === "presets")
+      return patchError(
+        "composer_closed",
+        "No project is open for editing.",
+        "Open Composer or Task builder and read the project again.",
+      );
+    const state = f();
+    if (
+      Nt ||
+      state.running ||
+      state.training ||
+      state.recording ||
+      state.replay
+    )
+      return patchError(
+        "composer_busy",
+        "The project is busy.",
+        "Finish the current edit, pause the task and stop recording, training or replay.",
+      );
+    return authoring.patch(le, request);
+  }
+  function applyPatch(request) {
+    // Revalidate against the current draft. A caller's preview is never trusted.
+    const result = previewPatch(request);
+    if (!result.ok || result.revision === request.revision) return result;
+    const previous = le;
+    le = Kn(result.project);
+    try {
+      commitEdit(
+        previous,
+        "Project changes applied. Undo to restore the previous draft.",
+      );
+    } catch (error) {
+      return patchError(
+        "apply_failed",
+        error.message,
+        "Review the project and try again.",
+      );
+    }
+    return result;
   }
   function qe(I) {
     try {
@@ -363,6 +476,7 @@ function createSceneBuilder(s) {
     Et(I);
   }
   function Et(I) {
+    if (I === "presets") invalidateReview();
     ((se = I), (O.hidden = se !== "presets"), (L.hidden = se === "presets"));
     for (let [k, te] of [
       ["buildPresets", "presets"],
@@ -374,13 +488,22 @@ function createSceneBuilder(s) {
   }
   function jt() {
     let I = A();
+    reviewLabel.hidden = !comparing();
+    if (!reviewLabel.hidden) {
+      const label =
+        review.view.mode === "after"
+          ? "3D preview · Proposed layout"
+          : "3D preview · Changes";
+      if (reviewLabel.textContent !== label) reviewLabel.textContent = label;
+    }
     (C.classList.toggle("authoring", I),
       C.classList.toggle("taskAuthoring", I && se === "task"),
-      (F.hidden = !I || se !== "scene"),
-      (q.hidden = !I),
+      (F.hidden = !I || se !== "scene" || comparing()),
+      (q.hidden = !I || comparing()),
       (T.hidden = !I || se !== "task"),
       (E.visible = I && se === "scene"),
-      (J.enabled = I && se === "scene" && !f().running && !!Q()),
+      (J.enabled =
+        I && se === "scene" && !f().running && !comparing() && !!Q()),
       J.enabled ? Ht() : J.detach(),
       (W.visible = !!i().config.composition));
   }
@@ -548,8 +671,17 @@ function createSceneBuilder(s) {
         ) || X("taskUndo")
       ).focus({ preventScroll: !0 }));
   }
+  function updateSnap() {
+    const enabled = X("buildSnap").checked;
+    J.setTranslationSnap(
+      enabled && le?.sceneTheme !== "industrial" ? 0.01 : null,
+    );
+    J.setRotationSnap(enabled ? Math.PI / 12 : null);
+    J.setScaleSnap(enabled ? 0.1 : null);
+  }
   function it() {
     if (!le || se === "presets") return;
+    updateSnap();
     let I = X("buildAdvanced")?.open,
       k = X("buildList")?.scrollTop || 0;
     if (
@@ -559,10 +691,11 @@ function createSceneBuilder(s) {
       se === "task" && Ge(),
       (L.innerHTML = `<div class="buildHeading"><div><span class="buildKicker">${se === "scene" ? "SCENE COMPOSER" : "TASK BUILDER"}</span><h2>${se === "scene" ? "Your workcell" : "Define the sequence"}</h2></div><span class="buildCount">${se === "scene" ? le.entities.length + " items" : le.task.stages.length + " stages"}</span></div>
       ${Ca(se === "scene" ? "Project name" : "Task name", "buildName", se === "scene" ? le.name : le.task.name, 'maxlength="100"')}
+      ${se === "scene" ? `<button id="buildCameras" class="wide buildQuiet" title="Save current camera settings in the project">${le.cameras ? "Update project cameras" : "Save cameras to project"}</button>` : ""}
       <div class="buildFileActions"><button id="buildExport">Export project</button><button id="buildImport">Open project</button></div><p class="buildMeta" id="buildSaveState">${ke ? "Export to save" : "Draft saved on this device"}</p>
       ${
         se === "scene"
-          ? `<div class="buildAdd"><select id="buildAsset" aria-label="Object to add">${[
+          ? `<button id="buildLibrary"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 22 7v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Object library<span>${libraryIndex.count} items ↗</span></button><div class="buildAdd"><select id="buildAsset" aria-label="Object to add">${[
               ["blocks", "Block"],
               ["pegs", "Peg"],
               ["insertion_peg", "Long insertion peg"],
@@ -606,6 +739,15 @@ function createSceneBuilder(s) {
               : (te.task.name = X("buildName").value);
           }, "Name updated"),
         )),
+      se === "scene" &&
+        (X("buildCameras").onclick = () =>
+          qe(() => {
+            const config = i().config.cameras;
+            if (!config) throw Error("Configure the cameras first.");
+            yt((project) => {
+              project.cameras = Kn(config);
+            }, "Camera settings saved in this project");
+          })),
       (X("buildExport").onclick = () =>
         d(
           JSON.stringify(le, null, 2),
@@ -616,6 +758,25 @@ function createSceneBuilder(s) {
       se === "scene")
     )
       ((X("buildAdd").onclick = () => qe(() => mi(X("buildAsset").value))),
+        (X("buildLibrary").onclick = () =>
+          qe(() =>
+            openLibrary({
+              onAdd(type) {
+                yt((project) => {
+                  const item = entityDefaults({
+                    id: vs(LIBRARY[type].role),
+                    type,
+                  });
+                  item.position = tabletopSlot(i(), project, item.dimensions);
+                  project.entities.push(item);
+                  xe = item.id;
+                }, "Library item added. Adjust its pose in the inspector.");
+                window.queueMicrotask(() =>
+                  X("buildLibrary")?.focus({ preventScroll: true }),
+                );
+              },
+            }),
+          )),
         (X("buildMesh").onclick = () => Pe.open()),
         (X("buildContinue").onclick = () => It("task")),
         (X("buildCapture").onclick = () =>
@@ -758,7 +919,7 @@ function createSceneBuilder(s) {
           re = (He) => {
             let Te = te.get(He.id),
               Fe = k[Te]?.status || "pending";
-            return `<div class="buildStageRow"><button class="buildRow buildStage ${He.id === me ? "selected" : ""}" data-stage="${sn(He.id)}" aria-pressed="${He.id === me}" data-result="${Fe}"><span class="buildStepNumber">${Fe === "passed" ? "\u2713" : Fe === "failed" ? "!" : String(Te + 1).padStart(2, "0")}</span><span><b>${sn(He.name)}</b><small>${sn(He.blockId ? Ra[He.kind] : le.entities.find((ct) => ct.id === He.object)?.name || Ra[He.kind])}</small></span></button><button class="buildDelete" data-delete-stage="${sn(He.id)}" aria-label="Delete stage ${Te + 1}: ${sn(He.name)}" title="Delete stage \xB7 Undo available">Delete</button></div>`;
+            return `<div class="buildStageRow"><button class="buildRow buildStage ${He.id === me ? "selected" : ""}" data-stage="${sn(He.id)}" aria-pressed="${He.id === me}" data-result="${Fe}"><span class="buildStepNumber">${Fe === "passed" ? "\u2713" : Fe === "failed" ? "!" : String(Te + 1).padStart(2, "0")}</span><span><b>${sn(He.name)}</b><small>${sn(He.blockId ? Ra[He.kind] : le.entities.find((ct) => ct.id === He.object)?.name || Ra[He.kind])}</small></span></button>${He.blockId ? "" : `<button class="buildDelete" data-delete-stage="${sn(He.id)}" aria-label="Delete stage ${Te + 1}: ${sn(He.name)}" title="Delete stage \xB7 Undo available">Delete</button>`}</div>`;
           };
         I.innerHTML =
           ih(le)
@@ -845,7 +1006,8 @@ function createSceneBuilder(s) {
       <div class="buildFieldTitle">Rotation <span>degrees</span></div><div class="buildVector">${["X", "Y", "Z"].map((k, te) => Cr(k, "entityR" + te, I.rotation[te].toFixed(1), -360, 360, 1)).join("")}</div>
       <div class="buildPair">${Cr("Uniform scale", "entityScale", I.scale, 0.1, 4, 0.05)}${Ca("Color", "entityColor", I.color, 'type="color"')}</div>
       ${I.role === "zone" || ["box", "glb", "socket"].includes(I.type) ? `<div class="buildFieldTitle">${I.role === "zone" ? "Zone size" : I.type === "glb" ? "Imported dimensions" : "Box collider size"} <span>metres, before scale</span></div><div class="buildVector">${["X", "Y", "Z"].map((k, te) => Cr(k, "entityD" + te, I.dimensions[te], 0.005, 1, 0.005)).join("")}</div>` : ""}
-      ${I.type === "socket" ? Cr("Socket opening \xB7 mm", "entityHole", I.hole * 1e3, 8, 400, 1) : ""}${I.role === "zone" ? "" : `<button id="entityGround" class="wide">Rest on table</button><details class="buildDetails"><summary>Physics &amp; semantics</summary><label for="entityRole">Role</label><select id="entityRole">${["part", "fixture", "distractor"].map((k) => Bn(k, { part: "Movable part", fixture: "Fixed fixture", distractor: "Protected distractor" }[k], I.role)).join("")}</select><div class="buildPair">${Cr("Mass \xB7 kg", "entityMass", I.mass, 0.005, 5, 0.01)}${Cr("Friction", "entityFriction", I.friction, 0, 2, 0.05)}</div><p class="buildMeta">${I.type === "glb" ? collisionDescription(I) : I.role === "fixture" ? "Fixed body \xB7 zero simulated mass" : "Collider follows position, rotation and scale."}</p></details>`}
+      ${I.type === "socket" ? Cr("Socket opening \xB7 mm", "entityHole", I.hole * 1e3, 8, 400, 1) : ""}${I.role === "zone" ? "" : `${le.sceneTheme === "industrial" ? '<button id="entityGrid" class="wide">Align to 50 mm grid</button>' : ""}<button id="entityGround" class="wide">Rest on table</button><details class="buildDetails"><summary>Physics &amp; semantics</summary><label for="entityRole">Role</label><select id="entityRole">${["part", "fixture", "distractor"].map((k) => Bn(k, { part: "Movable part", fixture: "Fixed fixture", distractor: "Protected distractor" }[k], I.role)).join("")}</select><div class="buildPair">${Cr("Mass \xB7 kg", "entityMass", I.mass, 0.005, 5, 0.01)}${Cr("Friction", "entityFriction", I.friction, 0, 2, 0.05)}</div><p class="buildMeta">${I.type === "glb" ? collisionDescription(I) : I.role === "fixture" ? "Fixed body \xB7 zero simulated mass" : "Collider follows position, rotation and scale."}</p></details>`}
+      ${Object.hasOwn(LIBRARY, I.type) ? `<p class="buildMeta">Library · ${I.dimensions.map((d) => +(d * I.scale * 1000).toFixed(1)).join(" × ")} mm · ${sn(I.type)}</p>` : ""}
       <div class="buildInspectorFooter"><button id="entityApply" class="primary">Apply properties</button><span>Enter to apply</span></div></div>`),
           I.type === "glb")
         ) {
@@ -876,6 +1038,8 @@ function createSceneBuilder(s) {
               te.key === "Enter" && (te.preventDefault(), qe(_t));
             }),
           ),
+          (I.type === "machined" || LIBRARY[I.type]?.role === "fixture") &&
+            (X("entityRole").disabled = true),
           (X("entityDuplicate").onclick = () =>
             qe(() =>
               yt((k) => {
@@ -894,6 +1058,17 @@ function createSceneBuilder(s) {
                   (xe = k.entities[0]?.id));
               }, "Object deleted. Referencing stages need a new object. Undo is available."),
             )),
+          X("entityGrid") &&
+            (X("entityGrid").onclick = () =>
+              qe(() =>
+                yt((k) => {
+                  const pose = k.entities.find(
+                    (item) => item.id === xe,
+                  ).position;
+                  for (const axis of [0, 2])
+                    pose[axis] = gridCoordinate(pose[axis]);
+                }, "Aligned to mounting grid"),
+              )),
           X("entityGround") &&
             (X("entityGround").onclick = () =>
               qe(() =>
@@ -984,8 +1159,8 @@ function createSceneBuilder(s) {
         ((q.innerHTML =
           Xt("STAGE " + String(te + 1).padStart(2, "0"), k.name) +
           `<div class="buildInspectorBody">${Ca("Stage name", "stageName", k.name, 'maxlength="100"')}
-      <div class="buildFileActions"><button id="stageUp" ${Ia(le, k.id, -1) ? "" : "disabled"}>\u2191 Earlier</button><button id="stageDown" ${Ia(le, k.id, 1) ? "" : "disabled"}>\u2193 Later</button><button id="stageDelete" class="buildDelete" aria-label="Delete stage">Delete</button></div>
-      ${Te ? `<div class="buildBoundInputs"><span class="buildKicker">BLOCK INPUTS</span><p>${sn(ze(Te))}</p><button id="stageEditBlock" class="buildQuiet">Edit block inputs \u2192</button></div>` : ""}
+      ${Te ? "" : `<div class="buildFileActions"><button id="stageUp" ${Ia(le, k.id, -1) ? "" : "disabled"}>\u2191 Earlier</button><button id="stageDown" ${Ia(le, k.id, 1) ? "" : "disabled"}>\u2193 Later</button><button id="stageDelete" class="buildDelete" aria-label="Delete stage">Delete</button></div>`}
+      ${Te ? `<div class="buildBoundInputs"><span class="buildKicker">BLOCK INPUTS</span><p>${sn(ze(Te))}</p><button id="stageEditBlock" class="buildQuiet">Edit inputs or move block \u2192</button></div>` : ""}
       ${
         re && !Te
           ? `<label for="stageObject">Object</label><select id="stageObject">${Bn("", "Choose an object", k.object)}${le.entities
@@ -1002,32 +1177,40 @@ function createSceneBuilder(s) {
               .join("")}</select>`
           : ""
       }
-      ${Te ? '<p class="buildMeta">Earlier / Later reorders within this block. Move the whole block from its inspector.</p>' : ""}
-      <div class="buildCondition"><span class="buildKicker">PASS WHEN</span><p>${{ grasp: "Both fingers contact this object.", lift: "The object clears its starting height.", move: "The object is carried above the destination.", place: "The object reaches the destination pose.", release: "The object is placed, stable, and released.", retreat: "The tool returns to its home point.", wait: "The requested time has elapsed.", check: "The object stays within the target tolerances.", approachPush: "The tool reaches its approach behind the object.", push: "Finger contact moves the object into the target without lifting it.", settlePush: "The pushed object is settled and the tool has cleared it.", approachButton: "The closed tool is aligned above the switch.", pressButton: "Finger contact depresses the spring-return switch and sets the work lights.", withdrawButton: "The tool is raised and no longer contacts the switch.", graspPeg: "Both fingers contact the upper portion of the peg.", alignPeg: "The upright peg is aligned above the open bore.", insertPeg: "The peg reaches the minimum depth, with less than 5\xB0 tilt and enough lateral clearance.", releasePeg: "The peg remains seated and settled after release.", extractPeg: "The held peg clears the top of the socket by at least 12 mm." }[k.kind]}</p></div>
+      <div class="buildCondition"><span class="buildKicker">PASS WHEN</span><p>${{ grasp: "Both fingers contact this object.", lift: "The object clears its starting height.", move: "The object is carried above the destination.", place: "The object reaches the destination pose.", release: "The object is placed, stable, and released.", retreat: "The tool returns to its home point.", wait: "The requested time has elapsed.", check: "The object stays within the target tolerances.", approachPush: "The tool reaches its approach behind the object.", push: "Finger contact moves the object into the target without lifting it.", settlePush: "The pushed object is settled and the tool has cleared it.", approachButton: "The closed tool is aligned above the switch.", pressButton: "Finger contact depresses the spring-return switch and sets the work lights.", withdrawButton: "The tool is raised and no longer contacts the switch.", takeDriver: "The jaws close around the aligned driver at its dock.", alignBit: "The tip is within 1.5 mm and 2° of the fastener.", spinBit: "Engaged spindle rotation advances the thread to zero gap.", parkDriver: "The driver returns to its dock and the jaws open.", graspPeg: "Both fingers contact the upper portion of the peg.", alignPeg: "The upright peg is aligned above the open bore.", insertPeg: "The peg reaches the minimum depth, with less than 5\xB0 tilt and enough lateral clearance.", releasePeg: "The peg remains seated and settled after release.", extractPeg: "The held peg clears the top of the socket by at least 12 mm." }[k.kind]}</p></div>
       ${k.kind === "lift" ? Cr("Minimum lift \xB7 mm", "stageHeight", k.height * 1e3, 20, 400, 5) : ""}
       ${["move", "place", "release", "check", "retreat", "push", "settlePush"].includes(k.kind) ? Cr("Position tolerance \xB7 mm", "stageTolerance", k.tolerance * 1e3, 3, 100, 1) : ""}
       ${["place", "release", "check"].includes(k.kind) ? Cr("Orientation tolerance \xB7 \xB0", "stageAngle", k.angle, 1, 180, 1) + '<p class="buildMeta">180\xB0 accepts any orientation. Otherwise compare to the target zone rotation.</p>' : ""}
       <div class="buildPair">${Cr("Hold \xB7 seconds", "stageHold", k.hold, 0, 5, 0.1)}${Cr("Timeout \xB7 seconds", "stageTimeout", k.timeout, 1, 60, 1)}</div>
-      <details class="buildDetails"><summary>Failure &amp; recovery</summary><label for="stageRetries">On timeout</label><select id="stageRetries">${[0, 1, 2].map((Fe) => Bn(String(Fe), Fe ? "Retry " + Fe + " time" + (Fe === 1 ? "" : "s") : "Stop and report failure", String(k.retries))).join("")}</select><label for="stageRecovery">Retry from</label><select id="stageRecovery">${Bn("", "This stage", k.recovery)}${le.task.stages
+      <details class="buildDetails" id="stageRecoveryOptions"><summary>Failure &amp; recovery</summary><label for="stageRetries">On failure or timeout</label><select id="stageRetries">${[0, 1, 2].map((Fe) => Bn(String(Fe), Fe ? "Retry " + Fe + " time" + (Fe === 1 ? "" : "s") : "Stop and report failure", String(k.retries))).join("")}</select><label for="stageRecovery">Retry from</label><select id="stageRecovery">${Bn("", "This stage", k.recovery)}${le.task.stages
         .slice(0, te)
         .map((Fe, ct) => Bn(Fe.id, `${ct + 1}. ${Fe.name}`, k.recovery))
         .join("")}</select></details>
       <div class="buildInspectorFooter"><button id="stageApply" class="primary">Apply stage</button><span>Enter to apply</span></div><div id="stageLiveChecks" class="stageLiveChecks"></div></div>`),
+          (saveConditions = editConditions(X("stageRecoveryOptions"), le, k)),
           (X("stageApply").onclick = () => qe(ft)),
           q.querySelectorAll("input").forEach((Fe) =>
             Fe.addEventListener("keydown", (ct) => {
               ct.key === "Enter" && (ct.preventDefault(), qe(ft));
             }),
           ));
-        for (let [Fe, ct] of [
-          ["stageUp", -1],
-          ["stageDown", 1],
-        ])
-          X(Fe).onclick = () =>
-            qe(() => yt((pt) => D3(pt, k.id, ct), "Stage order updated"));
-        ((X("stageDelete").onclick = () => qe(() => st(k.id))),
-          X("stageEditBlock") &&
-            (X("stageEditBlock").onclick = () => R(Te.id)));
+        if (Te) {
+          X("stageEditBlock").onclick = () => R(Te.id);
+        } else {
+          for (const [id, delta] of [
+            ["stageUp", -1],
+            ["stageDown", 1],
+          ]) {
+            X(id).onclick = () =>
+              qe(() =>
+                yt(
+                  (project) => D3(project, k.id, delta),
+                  "Stage order updated",
+                ),
+              );
+          }
+          X("stageDelete").onclick = () => qe(() => st(k.id));
+        }
       }
     }
   }
@@ -1059,6 +1242,7 @@ function createSceneBuilder(s) {
     yt((I) => {
       let k = I.task.stages.find((te) => te.id === me);
       k.name = X("stageName").value;
+      saveConditions(k);
       for (let [te, re, He] of [
         ["object", "stageObject", null],
         ["target", "stageTarget", null],
@@ -1281,8 +1465,7 @@ function createSceneBuilder(s) {
     }
   }),
     (X("buildPresets").onclick = () => It("presets")),
-    (X("buildScene").onclick = X("buildOpen").onclick =
-      () => qe(() => It("scene"))),
+    (X("buildScene").onclick = () => qe(() => It("scene"))),
     (X("buildTask").onclick = () => qe(() => It("task"))),
     (X("buildUndo").onclick = () => Zn()),
     (X("buildRedo").onclick = () => Zn(!0)),
@@ -1299,16 +1482,21 @@ function createSceneBuilder(s) {
             ));
         }),
     ),
-    (X("buildSnap").onchange = () => {
-      (J.setTranslationSnap(X("buildSnap").checked ? 0.01 : null),
-        J.setRotationSnap(X("buildSnap").checked ? Math.PI / 12 : null),
-        J.setScaleSnap(X("buildSnap").checked ? 0.1 : null));
-    }),
+    (X("buildSnap").onchange = updateSnap),
     J.addEventListener("mouseDown", () => {
       ((Nt = Kn(le)), p());
     }),
     J.addEventListener("objectChange", () => {
       if (De || !Q() || !Nt) return;
+      if (
+        J.mode === "translate" &&
+        le.sceneTheme === "industrial" &&
+        X("buildSnap").checked
+      ) {
+        for (const axis of ["x", "z"])
+          if (J.axis?.includes(axis.toUpperCase()))
+            $.position[axis] = gridCoordinate($.position[axis]);
+      }
       let I = Q();
       ((I.position = $.position
         .toArray()
@@ -1359,7 +1547,14 @@ function createSceneBuilder(s) {
     r.addEventListener(
       "pointerdown",
       (I) => {
-        if (!A() || se !== "scene" || f().running || I.button !== 0 || J.axis)
+        if (
+          comparing() ||
+          !A() ||
+          se !== "scene" ||
+          f().running ||
+          I.button !== 0 ||
+          J.axis
+        )
           return;
         let k = r.getBoundingClientRect(),
           te = new e.Raycaster();
@@ -1419,12 +1614,29 @@ function createSceneBuilder(s) {
   }
   window.addEventListener("resize", Yn);
   function ne(I) {
-    if (((Kt += I), Kt < 0.15 || ((Kt = 0), jt(), !A() || se !== "task")))
+    if (review) {
+      const state = f();
+      if (state.running || state.training || state.recording || state.replay)
+        invalidateReview();
+    }
+    if (
+      ((Kt += I),
+      Kt < (i().taskRunner?.drives ? 0.03 : 0.15) ||
+        ((Kt = 0), jt(), !A() || se !== "task"))
+    )
       return;
     let k = i().taskRunner;
     if (!k) return;
     let te = k.snapshot();
     T.innerHTML = `<span class="buildRunState ${te.status}">${sn(te.status === "ready" ? "Ready" : te.status === "succeeded" ? "Passed" : te.status === "failed" ? "Failed" : f().running ? "Running" : "Paused")}</span><div><b>${sn(te.stageName)}</b><small>${sn(te.reason)}</small></div><span class="buildRunTime">${te.total.toFixed(1)} s</span>`;
+    const drive =
+      te.fastening?.[le.task.stages[te.stageIndex]?.blockId] ??
+      (te.status === "succeeded" && te.fastening
+        ? Object.values(te.fastening).at(-1)
+        : null);
+    if (drive) {
+      T.innerHTML = `<div class="driveProgress"><div><b>${drive.type === "bolt" ? "M10" : "M6"} · ${drive.latched ? "Tool held" : "Docked tool"}</b><small>Kinematic drive</small></div>${drive.holes.map((hole, i) => `<div class="${hole.seated ? "seated" : ""}"><b>${hole.seated ? "✓ " : ""}${i + 1} · ${hole.turns.toFixed(2)} rev</b><small>${hole.seated ? "Seated" : hole.gap.toFixed(2) + " mm gap"}</small></div>`).join("")}</div>`;
+    }
     let re = te.status + ":" + te.stageIndex + ":" + te.events.length;
     re !== Oe && ((Oe = re), lt());
     let He = X("stageLiveChecks");
@@ -1473,6 +1685,7 @@ function createSceneBuilder(s) {
         It("presets"));
     },
     onReset() {
+      invalidateReview();
       i().config.composition
         ? ((le = Kn(i().config.composition)), Qe())
         : ((W.visible = !1), se !== "presets" && It("presets"));
@@ -1505,6 +1718,16 @@ function createSceneBuilder(s) {
         ut()
       );
     },
+    onDraftChange(listener) {
+      draftListeners.add(listener);
+      return () => draftListeners.delete(listener);
+    },
+    reviewPatch,
+    reviewMode,
+    endReview,
+    drawReview,
+    previewPatch,
+    applyPatch,
     applyEdit: (I) => yt(I),
     selectEntity: mt,
     selectStage: at,
