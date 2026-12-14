@@ -1,11 +1,17 @@
 import {
+  cameraIds as Ga,
+  validateCameraConfig as ee,
+  positionCamera,
+  lookRotation,
+  defaultCameraConfig,
+} from "./calibration.js";
+import {
   createDepthSensor,
   depthRange,
   sensorPreview,
   exportSensorSnapshot,
 } from "./depth.js";
-var Ga = ["overhead", "wrist", "custom"],
-  hh = { overhead: "Overhead", wrist: "Wrist", custom: "Custom" },
+var hh = { overhead: "Overhead", wrist: "Wrist", custom: "Custom" },
   Vi = (s) => JSON.parse(JSON.stringify(s));
 function enabledCameras(s) {
   return (s?.cameras || [])
@@ -98,102 +104,8 @@ function createCameraRig({
  <div class="settingRow"><label for="cameraFrustums">Show coverage in workspace</label><input id="cameraFrustums" type="checkbox"></div>
  <details><summary>Calibration</summary><p class="note">Pinhole RGB, no distortion. Intrinsics use pixels; poses use metres. Optical axes: right, down, forward.</p><pre id="cameraCalibration"></pre><button id="cameraDownload" type="button" class="wide">Download camera configuration</button></details>
  <div class="captureCard"><div class="settingRow"><label for="cameraRGB">Record RGB images</label><input id="cameraRGB" type="checkbox"></div><p id="cameraCaptureSummary"></p><p id="cameraEstimate" class="note"></p><p id="cameraSchemaNote" class="note" hidden></p><button id="cameraRecorder" type="button" class="wide primary">Open data recorder</button></div>`));
-  function U(fe, Oe, Me = [0, 0, -1]) {
-    let ke = new s.Matrix4().lookAt(
-        new s.Vector3(...fe),
-        new s.Vector3(...Oe),
-        new s.Vector3(...Me),
-      ),
-      Ee = new s.Euler().setFromRotationMatrix(ke, "XYZ");
-    return [Ee.x, Ee.y, Ee.z].map(s.MathUtils.radToDeg);
-  }
-  function Z() {
-    let fe = n(),
-      Oe = fe.model.id === "so101",
-      Me = [0.02, Oe ? 0.6 : 1.3, 0.025],
-      ke = fe.model.cameraOffset.slice(),
-      Ee = fe.hand.worldToLocal(fe.tcp().clone()).toArray(),
-      Q = {
-        enabled: !0,
-        width: 320,
-        height: 240,
-        near: 0.006,
-        far: 8,
-        exposureEV: 0,
-      };
-    return {
-      version: "armature-cameras-v1",
-      cameras: [
-        {
-          ...Q,
-          id: "overhead",
-          mount: "world",
-          position: Me,
-          rotation: U(Me, [0.02, 0, 0]),
-          fov: 42,
-        },
-        {
-          ...Q,
-          id: "wrist",
-          mount: "hand",
-          position: ke,
-          rotation: U(ke, Ee, [0, 1, 0]),
-          fov: 75,
-        },
-        {
-          ...Q,
-          id: "custom",
-          enabled: !1,
-          mount: "world",
-          position: [0.55, 0.55, 0.7],
-          rotation: U([0.55, 0.55, 0.7], [0.02, 0.04, 0], [0, 1, 0]),
-          fov: 55,
-        },
-      ],
-    };
-  }
-  function ee(fe) {
-    if (fe?.version !== "armature-cameras-v1" || fe.cameras?.length !== 3)
-      throw Error("Expected a configuration with three cameras.");
-    let Oe = Vi(fe);
-    for (let [Me, ke] of Oe.cameras.entries()) {
-      if (
-        ke.id !== Ga[Me] ||
-        !["world", "hand"].includes(ke.mount) ||
-        typeof ke.enabled != "boolean"
-      )
-        throw Error("Invalid camera identity or mount.");
-      if (
-        ![160, 320, 640].includes(ke.width) ||
-        ke.height !== (ke.width * 3) / 4
-      )
-        throw Error("Choose a supported image size.");
-      for (let Ee of ["position", "rotation"])
-        if (
-          !Array.isArray(ke[Ee]) ||
-          ke[Ee].length !== 3 ||
-          !ke[Ee].every(Number.isFinite) ||
-          ke[Ee].some((Q) => Math.abs(Q) > (Ee === "position" ? 5 : 180))
-        )
-          throw Error("Invalid camera " + Ee);
-      for (let Ee of ["fov", "near", "far", "exposureEV"])
-        if (!Number.isFinite(ke[Ee])) throw Error("Invalid camera " + Ee);
-      if (
-        ke.fov < 20 ||
-        ke.fov > 110 ||
-        ke.near < 0.001 ||
-        ke.near > 1 ||
-        ke.far <= ke.near ||
-        ke.far > 30 ||
-        ke.exposureEV < -2 ||
-        ke.exposureEV > 2
-      )
-        throw Error("Camera range is invalid; far must exceed near.");
-    }
-    if (!Oe.cameras.some((Me) => Me.enabled))
-      throw Error("Keep at least one camera included.");
-    return Oe;
-  }
+  const U = (...args) => lookRotation(s, ...args);
+  const Z = () => defaultCameraConfig(s, n());
   function ae() {
     let fe = i().find((Oe) => Oe.rgb && Oe.frames.length);
     return fe ? enabledCameras(fe.config.cameras) : null;
@@ -207,7 +119,12 @@ function createCameraRig({
       throw Error(
         "Image selection and sizes are fixed for this dataset. Download, then reload to start a new dataset.",
       );
-    ((X = Me), T.set(y, Vi(X)), (n().config.cameras = Vi(X)), se(), Ze());
+    // A project override must not overwrite the user's robot preset on undo.
+    X = Me;
+    if (!n().config.composition?.cameras) T.set(y, Vi(X));
+    n().config.cameras = Vi(X);
+    se();
+    Ze();
   }
   function de(fe) {
     let Oe = Vi(X);
@@ -229,26 +146,7 @@ function createCameraRig({
   function se() {
     if (!X) return;
     let fe = n();
-    fe.root.updateMatrixWorld(!0);
-    for (let Oe of X.cameras) {
-      let Me = q[Oe.id],
-        ke = new s.Quaternion().setFromEuler(
-          new s.Euler(...Oe.rotation.map(s.MathUtils.degToRad), "XYZ"),
-        ),
-        Ee = new s.Vector3(...Oe.position);
-      (Oe.mount === "hand"
-        ? (Me.position.copy(fe.hand.localToWorld(Ee)),
-          Me.quaternion.copy(
-            fe.hand.getWorldQuaternion(new s.Quaternion()).multiply(ke),
-          ))
-        : (Me.position.copy(Ee), Me.quaternion.copy(ke)),
-        (Me.fov = Oe.fov),
-        (Me.aspect = Oe.width / Oe.height),
-        (Me.near = Oe.near),
-        (Me.far = Oe.far),
-        Me.updateProjectionMatrix(),
-        Me.updateMatrixWorld(!0));
-    }
+    for (const spec of X.cameras) positionCamera(s, fe, spec, q[spec.id]);
     ($.forEach((Oe, Me) => {
       ((Oe.visible = X.cameras[Me].enabled || Ga[Me] === P), Oe.update());
     }),
@@ -299,11 +197,7 @@ function createCameraRig({
   function Le(fe) {
     ((C = null), (L = null), g++, (n().config.cameraSensorEV = o()));
     let Oe = n().model.id;
-    return (
-      Oe !== y && (X && T.set(y, Vi(X)), (y = Oe), (X = T.get(Oe) || Z())),
-      oe(fe || X, { internal: !0 }),
-      Vi(X)
-    );
+    return ((y = Oe), oe(fe || T.get(y) || Z(), { internal: !0 }), Vi(X));
   }
   function Se(fe = !1) {
     se();

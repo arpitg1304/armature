@@ -1,12 +1,14 @@
+import { experiment, compare } from "../authoring/experiment.js";
 /** Stress worker entry. Imports the shared simulator; the original embedded worker implementation was verified equivalent before deduplication. */
-import { RobotEnvironment as Me } from "../simulation/environment.js";
+import { createSimulation } from "../simulation/backend.js";
+import { CONTROL_HZ } from "../simulation/runtime.js";
 var v9 = "robot-frozen-pick-v2";
 function x3(H, e = "panda") {
-  let t = new Me(H, e);
+  let t = createSimulation(H, e);
   t.reset({ objectCount: 1, maxSteps: 700 });
   let c = [];
   for (let v of t.expertPlan()) {
-    let b = Math.round(v.seconds * 30);
+    let b = Math.round(v.seconds * CONTROL_HZ);
     for (let n = 1; n <= b; n++) {
       let u = n / b,
         r = u * u * (3 - 2 * u),
@@ -19,22 +21,13 @@ function x3(H, e = "panda") {
   }
   return c;
 }
-function Ke(H) {
-  let e = H.objects[0];
-  return [
-    H.steps,
-    ...H.q,
-    e.position.x,
-    e.position.y,
-    e.position.z,
-    e.quaternion.x,
-    e.quaternion.y,
-    e.quaternion.z,
-    e.quaternion.w,
-  ];
+function Ke(env) {
+  const { tick, joints, objects } = env.frame();
+  const { position, quaternion } = objects[0];
+  return [tick, ...joints, ...position, ...quaternion];
 }
 function w3(H, e) {
-  let t = new Me(H, e.config.robotId || "panda");
+  let t = createSimulation(H, e.config.robotId || "panda");
   return (
     t.reset(e.config),
     {
@@ -101,6 +94,14 @@ function D3(H) {
 var planIndex;
 self.onmessage = ({ data: H }) => {
   try {
+    if (H.type === "experiment") {
+      const handle = H.request?.op === "compare" ? compare : experiment;
+      handle(THREE, H.request).then(
+        (result) => self.postMessage({ type: "result", result }),
+        (error) => self.postMessage({ type: "error", message: error.message }),
+      );
+      return;
+    }
     if (H.type === "compile") {
       ((planIndex = x3(THREE, H.robotId)),
         self.postMessage({ type: "compiled", actions: planIndex }));

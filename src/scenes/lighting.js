@@ -163,7 +163,7 @@ function createLightingLab({
     C = null,
     M = -1;
   d("panel-lights").innerHTML =
-    '<h2>Lighting control</h2><p class="note">Control the work lights and room fill independently.</p><label><input type="checkbox" id="workLights" checked> Work lights on</label><label for="workBrightness">Work brightness <span id="workBrightnessValue">100%</span></label><input type="range" id="workBrightness" min="10" max="150" value="100"><label for="roomBrightness">Room fill <span id="roomBrightnessValue">40%</span></label><input type="range" id="roomBrightness" min="0" max="100" value="40"><button id="robotLightsOff" class="wide primary">Robot: switch work lights off</button><button id="restoreLights" class="wide">Restore work lights</button><p id="lightingStatus" role="status" class="note">Work lights on.</p><p class="note">The robot command uses Panda in the Blender kitting cell and starts a fresh task. The red cap is a simulated touch switch: activation uses the actual tool position and a short dwell, with visual button travel. It does not model switch force or electrical safety behavior.</p><p class="note">Try: \u201Cswitch off the lights\u201D or \u201Cpress the red button\u201D. Lighting changes also appear in camera feeds and recorded RGB.</p>';
+    '<h2>Viewport</h2><p class="note">Control the work lights and room fill independently.</p><label><input type="checkbox" id="workLights" checked> Work lights on</label><label for="workBrightness">Work brightness <span id="workBrightnessValue">100%</span></label><input type="range" id="workBrightness" min="10" max="150" value="100"><label for="roomBrightness">Room fill <span id="roomBrightnessValue">40%</span></label><input type="range" id="roomBrightness" min="0" max="100" value="40"><button id="robotLightsOff" class="wide primary">Robot: switch work lights off</button><button id="restoreLights" class="wide">Restore work lights</button><p id="lightingStatus" role="status" class="note">Work lights on.</p><p class="note">The robot command uses Panda in the Blender kitting cell and starts a fresh task. The red cap is a simulated touch switch: activation uses the actual tool position and a short dwell, with visual button travel. It does not model switch force or electrical safety behavior.</p><p class="note">Try: \u201Cswitch off the lights\u201D or \u201Cpress the red button\u201D. Lighting changes also appear in camera feeds and recorded RGB.</p>';
   let E = document.createElement("div");
   ((E.innerHTML = `<label for="lightingPreset">Lighting preset</label><select id="lightingPreset">${Object.entries(
     LIGHTING_PRESETS,
@@ -172,7 +172,14 @@ function createLightingLab({
     .join(
       "",
     )}</select><details><summary>Camera exposure</summary><label for="viewExposure">Viewport <span id="viewExposureValue">0 EV</span></label><input type="range" id="viewExposure" min="-2" max="2" step="0.1" value="0"><label for="sensorExposure">Recorded cameras <span id="sensorExposureValue">0 EV</span></label><input type="range" id="sensorExposure" min="-2" max="2" step="0.1" value="0"><p class="note">Fixed exposure, shared by overhead and wrist cameras. Presets and lighting variation never adjust exposure automatically. EV changes rendered brightness; this is not a calibrated camera sensor model.</p></details><details><summary>Repeatable lighting variation</summary><label for="lightingSeed">Lighting seed</label><input id="lightingSeed" type="number" min="0" max="4294967295" value="42"><button id="sampleLighting" class="wide">Apply this seed</button><button id="nextLighting" class="wide">Next lighting seed</button><label><input type="checkbox" id="varyEpisodeLighting"> Vary lighting on each episode reset</label><p id="lightingSeedStatus" class="note">Direction, brightness and color vary around the chosen preset.</p><p class="note">Episode variation combines the lighting seed with the episode seed. Settings are saved in episode metadata and lighting/events.jsonl. The built-in evaluation suite uses privileged state without rendering; its lighting settings are metadata, not a test of visual robustness.</p></details>`),
-    d("panel-lights").querySelector("h2").after(E));
+    d("panel-lights")
+      .querySelector("h2")
+      .after(
+        Object.assign(document.createElement("h2"), {
+          textContent: "Scene lighting",
+        }),
+        E,
+      ));
   let W = document.createElement("button");
   ((W.id = "lightingOpen"),
     (W.textContent = "Lights"),

@@ -1,0 +1,167 @@
+{
+  "format": "armature-project",
+  "version": 1,
+  "name": "The missed grasp",
+  "robotId": "panda",
+  "physicsMode": "kinematic",
+  "seed": 42,
+  "sceneTheme": "kitting",
+  "entities": [
+    {
+      "name": "Red block",
+      "id": "part-1",
+      "role": "part",
+      "type": "blocks",
+      "dimensions": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        0.02,
+        0.02,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "mass": 0.06,
+      "friction": 0.8,
+      "color": "#db7757"
+    },
+    {
+      "name": "Goal",
+      "id": "target-1",
+      "role": "zone",
+      "type": "zone",
+      "dimensions": [
+        0.075,
+        0.006,
+        0.075
+      ],
+      "position": [
+        0.19,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": 1,
+      "mass": 0.06,
+      "friction": 0.8,
+      "color": "#db7757"
+    }
+  ],
+  "assets": {},
+  "task": {
+    "name": "Transfer",
+    "stages": [
+      {
+        "id": "stage-0",
+        "kind": "grasp",
+        "name": "Grasp",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 1,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-1",
+        "kind": "lift",
+        "name": "Lift",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-2",
+        "kind": "move",
+        "name": "Transport",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-3",
+        "kind": "place",
+        "name": "Lower into target",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-4",
+        "kind": "release",
+        "name": "Release & settle",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 1,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      },
+      {
+        "id": "stage-5",
+        "kind": "retreat",
+        "name": "Withdraw",
+        "object": "part-1",
+        "target": "target-1",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pick-1"
+      }
+    ],
+    "protectDistractors": true,
+    "blocks": [
+      {
+        "id": "pick-1",
+        "kind": "pickPlace",
+        "name": "Pick & place",
+        "object": "part-1",
+        "target": "target-1"
+      }
+    ]
+  }
+}

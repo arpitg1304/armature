@@ -1,0 +1,367 @@
+{
+  "format": "armature-project",
+  "version": 1,
+  "name": "Industrial packing",
+  "robotId": "panda",
+  "physicsMode": "kinematic",
+  "seed": 42,
+  "sceneTheme": "industrial",
+  "entities": [
+    {
+      "name": "Cube · 40 mm",
+      "role": "part",
+      "type": "lib_cube_40",
+      "dimensions": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        0.02,
+        0.02,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.066,
+      "friction": 0.72,
+      "scale": 1,
+      "color": "#f2a332",
+      "id": "cube"
+    },
+    {
+      "name": "Shallow tray · large",
+      "role": "fixture",
+      "type": "lib_tray_large",
+      "dimensions": [
+        0.225,
+        0.03,
+        0.162
+      ],
+      "position": [
+        0.19,
+        0.015,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.185,
+      "friction": 0.62,
+      "scale": 1,
+      "color": "#b9d972",
+      "id": "tray"
+    },
+    {
+      "name": "seat",
+      "role": "zone",
+      "type": "zone",
+      "dimensions": [
+        0.075,
+        0.006,
+        0.075
+      ],
+      "position": [
+        0.19,
+        0.008,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.06,
+      "friction": 0.8,
+      "scale": 1,
+      "color": "#db7757",
+      "id": "seat"
+    },
+    {
+      "name": "Vial rack · medium",
+      "role": "fixture",
+      "type": "lib_vial_rack_medium",
+      "dimensions": [
+        0.104,
+        0.03,
+        0.071
+      ],
+      "position": [
+        0.16,
+        0.015,
+        -0.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.078,
+      "friction": 0.56,
+      "scale": 1,
+      "color": "#62c3a9",
+      "id": "rack"
+    },
+    {
+      "name": "Open tote · small",
+      "role": "fixture",
+      "type": "lib_tote_small",
+      "dimensions": [
+        0.105,
+        0.055,
+        0.088
+      ],
+      "position": [
+        0.17,
+        0.0275,
+        0.21
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.096,
+      "friction": 0.7,
+      "scale": 1,
+      "color": "#4b91cd",
+      "id": "tote"
+    },
+    {
+      "name": "Cross key · medium",
+      "role": "distractor",
+      "type": "lib_cross_medium",
+      "dimensions": [
+        0.048,
+        0.026,
+        0.048
+      ],
+      "position": [
+        0.005,
+        0.013,
+        0.21
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.034,
+      "friction": 0.66,
+      "scale": 1,
+      "color": "#e8ae49",
+      "id": "protected"
+    },
+    {
+      "name": "Slotted mounting plate · small",
+      "role": "fixture",
+      "type": "lib_mount_small",
+      "dimensions": [
+        0.14,
+        0.012,
+        0.09
+      ],
+      "position": [
+        0.35,
+        0.006,
+        -0.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.37,
+      "friction": 0.58,
+      "scale": 1,
+      "color": "#91a5b4",
+      "id": "mount0"
+    },
+    {
+      "name": "Slotted mounting plate · medium",
+      "role": "fixture",
+      "type": "lib_mount_medium",
+      "dimensions": [
+        0.24,
+        0.016,
+        0.14
+      ],
+      "position": [
+        0.45,
+        0.008,
+        0.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 1.27,
+      "friction": 0.58,
+      "scale": 1,
+      "color": "#4b91cd",
+      "id": "mount1"
+    },
+    {
+      "name": "Slotted mounting plate · large",
+      "role": "fixture",
+      "type": "lib_mount_large",
+      "dimensions": [
+        0.34,
+        0.02,
+        0.19
+      ],
+      "position": [
+        0.1,
+        0.01,
+        -0.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 3.01,
+      "friction": 0.58,
+      "scale": 1,
+      "color": "#62c3a9",
+      "id": "mount2"
+    }
+  ],
+  "assets": {},
+  "task": {
+    "name": "Pack the cube into the tray",
+    "protectDistractors": true,
+    "blocks": [
+      {
+        "id": "pack",
+        "kind": "pickPlace",
+        "name": "Pick & place",
+        "object": "cube",
+        "target": "seat"
+      }
+    ],
+    "stages": [
+      {
+        "id": "pack-0",
+        "kind": "grasp",
+        "name": "Grasp",
+        "object": "cube",
+        "target": "seat",
+        "timeout": 12,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pack"
+      },
+      {
+        "id": "pack-1",
+        "kind": "lift",
+        "name": "Lift",
+        "object": "cube",
+        "target": "seat",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pack",
+        "preconditions": [
+          {
+            "kind": "holding",
+            "object": "cube"
+          }
+        ],
+        "failure": [
+          {
+            "kind": "maxDisplacement",
+            "object": "protected",
+            "metres": 0.015,
+            "not": true
+          }
+        ]
+      },
+      {
+        "id": "pack-2",
+        "kind": "move",
+        "name": "Transport",
+        "object": "cube",
+        "target": "seat",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pack"
+      },
+      {
+        "id": "pack-3",
+        "kind": "place",
+        "name": "Lower into target",
+        "object": "cube",
+        "target": "seat",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pack"
+      },
+      {
+        "id": "pack-4",
+        "kind": "release",
+        "name": "Release & settle",
+        "object": "cube",
+        "target": "seat",
+        "timeout": 10,
+        "hold": 1,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pack",
+        "success": [
+          {
+            "kind": "contact",
+            "object": "cube",
+            "target": "tray"
+          },
+          {
+            "kind": "settled",
+            "object": "cube"
+          }
+        ]
+      },
+      {
+        "id": "pack-5",
+        "kind": "retreat",
+        "name": "Withdraw",
+        "object": "cube",
+        "target": "seat",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "pack"
+      }
+    ]
+  }
+}

@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Authoring Edition · ARMATURE — Robot Studio</title>
+    <title>ARMATURE · Agent-native robotics simulator</title>
+    <meta name="description" content="Build robot workcells with coding agents, test tasks and replay Python policies in a browser-based simulator." />
     <style>
       /* ARMATURE_STYLES */
     </style>
@@ -18,13 +19,14 @@
       >
         ☰</button
       ><b>ARMATURE<span style="color: #c3ef74"> /</span></b
-      ><span>DEMONSTRATION STUDIO</span>
+      ><span>AGENT-NATIVE ROBOTICS</span>
     </header>
     <div class="app">
       <aside id="controlPanel" aria-label="Studio controls">
         <div class="controlNav">
           <div class="controlTitle">
-            Studio <span id="controlContext">Setup</span>
+            Studio <span id="controlContext" hidden>Setup</span>
+            <button id="findSettings" aria-haspopup="dialog">Find settings <kbd>⌘ K</kbd></button>
           </div>
           <div role="tablist" aria-label="Control categories">
             <button
@@ -42,7 +44,7 @@
               aria-selected="false"
               tabindex="-1"
             >
-              Demonstrate</button
+              Teach</button
             ><button
               id="tab-cameras"
               role="tab"
@@ -58,7 +60,7 @@
               aria-selected="false"
               tabindex="-1"
             >
-              Lighting</button
+              Lights</button
             ><button
               id="tab-experiment"
               role="tab"
@@ -123,10 +125,9 @@
                 <option value="insertion_peg">Long insertion peg</option>
               </select>
               <p id="insertionNote" class="note" hidden="">
-                One long peg + a fixed cube with a square through-hole. Pick,
-                align, insert and release. Success requires a seated, upright,
-                stable peg. Generous clearance; no force control. Scripted demo
-                tuned for Panda and xArm 6; SO-101 and UR5e are experimental.
+                Insert and release the peg so it stays upright and seated.
+                The demo uses generous clearance without force control.
+                Tuned for Panda and xArm 6. SO-101 and UR5e are experimental.
               </p>
             </div>
             <details class="controlGroup" open="">
@@ -145,16 +146,28 @@
               <label for="scene">Scene</label
               ><select id="scene">
                 <option value="kitting" selected="">Kitting cell</option>
+                <option value="industrial">Industrial workbench</option>
                 <option value="lab">Precision lab</option>
                 <option value="factory">Factory floor</option>
                 <option value="kitchen">Food preparation</option>
                 <option value="mars">Martian outpost</option>
               </select>
+              <div id="industrialNote" hidden>
+                <p class="note">50 mm mounting grid · flat contact surface. Search “mount” in the Composer library for slotted plates.</p>
+                <label for="driveExample">Panda fastening project</label>
+                <div class="driveExampleRow">
+                  <select id="driveExample"><option value="bolt">4 × M10 bolts</option><option value="screw">4 × M6 screws</option></select>
+                  <button id="openDrive" class="primary">Open task</button>
+                </div>
+                <p class="note" id="driveNote" role="status">Opens a new draft. Use Undo to restore your project.</p>
+                <button id="fastenerLab" class="wide">Manual thread preview ↗</button>
+              </div>
               <p id="cellNote" class="note">
                 Blender-built cell. Supply bins and fixtures are visual;
                 manipulation uses the flat bench surface.
               </p>
             </details>
+            <button id="openPhysics" class="wide" aria-controls="panel-advanced">Contacts <span id="activeContacts"></span><span aria-hidden="true">→</span></button>
             <details class="controlGroup">
               <summary>Build with a prompt</summary>
               <textarea
@@ -232,7 +245,7 @@
             aria-labelledby="tab-advanced"
             hidden=""
           >
-            <h2>Robot tools</h2>
+            <h2>Physics</h2>
             <details class="controlGroup">
               <summary>Robot physics</summary>
               <label for="physicsMode">Control model · applies on reset</label
@@ -244,6 +257,12 @@
                   Dynamic Panda · unvalidated experiment
                 </option>
               </select>
+              <label for="contactModel">Contacts · applies on reset</label>
+              <select id="contactModel">
+                <option value="legacy">Legacy · existing demonstrations</option>
+                <option value="coupled">Coupled friction · experimental</option>
+              </select>
+              <p class="note">Coupled friction uses the contact load and compliant pads. Dynamic Panda uses legacy contacts.</p>
               <label for="effortScale">Actuator effort cap</label
               ><select id="effortScale">
                 <option value="1">100%</option>
@@ -288,11 +307,13 @@
                 value="0.06"
               />
             </details>
+            <h2>Motion &amp; poses</h2>
             <div id="robotBookmarks"></div>
             <details>
               <summary>Joint control · radians / metres</summary>
               <div id="jointControls"></div>
             </details>
+            <h2>Development</h2>
             <details>
               <summary>RL experiment · reach</summary>
               <p class="note">
@@ -325,6 +346,7 @@ const r = e.step(a);
                 observations.
               </p>
             </details>
+            <h2>Workspace &amp; reference</h2>
             <details class="controlGroup">
               <summary>Robot files &amp; licenses</summary>
               <div class="chips">
@@ -384,14 +406,14 @@ const r = e.step(a);
           ></section>
         </div>
       </aside>
-      <main>
+      <main aria-labelledby="title">
         <div id="canvas"></div>
         <div class="overlay">
           <div class="eyebrow" id="workspaceMode">LIVE WORKSPACE</div>
           <h1 id="title">Precision lab</h1>
           <div class="tag" id="robotTag">FRANKA PANDA / 7-DOF + GRIPPER</div>
         </div>
-        <div class="views" aria-label="Workspace tools">
+        <div class="views" role="group" aria-label="Workspace tools">
           <div
             id="workspaceLighting"
             class="workspaceTools"
@@ -410,6 +432,7 @@ const r = e.step(a);
                 <option value="perspective">Orbit</option>
                 <option value="front">Front</option>
                 <option value="top">Overhead</option>
+                <option value="fixture">Fixture close-up</option>
                 <option value="gripper">Gripper close-up</option>
                 <option value="wide">Wide bench</option>
               </select>
@@ -422,7 +445,7 @@ const r = e.step(a);
             </button>
           </div>
         </div>
-        <div class="cameraFeeds">
+        <div class="cameraFeeds" role="group" aria-label="Camera previews">
           <div class="feed">
             <canvas id="overheadFeed" width="160" height="120"></canvas
             ><span>01 / OVERHEAD</span>
@@ -443,9 +466,9 @@ const r = e.step(a);
             ><button id="stressReproduce">Reproduce trial</button>
           </div>
         </div>
-        <div class="help">Drag to orbit · Scroll / pinch to zoom</div>
         <div class="bottom">
-          <div class="transport">
+          <div class="help">Drag to orbit · Scroll or pinch to zoom</div>
+          <div class="transport" role="group" aria-label="Task controls">
             <div class="phase">
               <div
                 id="studioStatus"

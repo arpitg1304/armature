@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { build } from "esbuild";
 const three = await fs.readFile("vendor/three.min.js", "utf8");
@@ -14,7 +15,11 @@ const worker = await build({
   ...options,
   entryPoints: ["src/stress/worker.js"],
 });
-const workerSource = three + "\n" + worker.outputFiles[0].text;
+const simulationBundle = three + "\n" + worker.outputFiles[0].text;
+const fingerprint = createHash("sha256").update(simulationBundle).digest("hex");
+const stamp =
+  "globalThis.ARMATURE_SIMULATOR_HASH=" + JSON.stringify(fingerprint) + ";\n";
+const workerSource = stamp + simulationBundle;
 const app = await build({
   ...options,
   entryPoints: ["src/main.js"],
@@ -46,7 +51,9 @@ const replacements = {
   "/* ARMATURE_STYLES */":
     (await fs.readFile("src/styles.css", "utf8")) +
     "\n" +
-    (await fs.readFile("src/ui/studio-polish.css", "utf8")),
+    (await fs.readFile("src/ui/studio-polish.css", "utf8")) +
+    "\n" +
+    (await fs.readFile("src/ui/sidebar.css", "utf8")),
   ARMATURE_NOTICES: JSON.stringify(notices),
   "/* ARMATURE_THREE */": three,
   "/* ARMATURE_APP */":
@@ -63,6 +70,52 @@ for (const [marker, value] of Object.entries(replacements)) {
 }
 await fs.mkdir("dist", { recursive: true });
 await fs.writeFile("dist/robotics-arm-studio.html", html);
+const agentPanel = await build({
+  ...options,
+  loader: { ...options.loader, ".py": "text" },
+  entryPoints: ["scripts/studio-panel.js"],
+});
+await fs.writeFile(
+  "dist/armature-agent.html",
+  html.replace(
+    "</body>",
+    () =>
+      "<script>" +
+      escapeScript(agentPanel.outputFiles[0].text) +
+      "</script></body>",
+  ),
+);
 console.log(
   `Built dist/robotics-arm-studio.html (${Buffer.byteLength(html).toLocaleString()} bytes); scripts, worker, styles, robot assets and notices are inline.`,
 );
+
+// Same read-only API for headless agents. No browser, simulation or renderer.
+const contract = await build({
+  ...options,
+  entryPoints: ["src/authoring/contract.js"],
+  format: "esm",
+});
+await fs.writeFile(
+  "dist/armature-authoring.mjs",
+  contract.outputFiles[0].contents,
+);
+const { authoring } = await import("../dist/armature-authoring.mjs");
+for (const [name, value] of [
+  ["project.schema", authoring.schema()],
+  ["catalog", authoring.discover()],
+])
+  await fs.writeFile(
+    "dist/armature-" + name + ".json",
+    JSON.stringify(value, null, 2) + "\n",
+  );
+
+// Node and the browser worker share the same disposable evaluator.
+await build({
+  ...options,
+  entryPoints: ["scripts/experiment.mjs"],
+  platform: "node",
+  format: "esm",
+  banner: { js: stamp + three },
+  write: true,
+  outfile: "dist/armature-experiment.mjs",
+});

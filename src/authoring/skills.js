@@ -1,6 +1,29 @@
+import {
+  driveStages,
+  driveLabels,
+  driverChoices,
+  validateDriver,
+  beginDrive,
+  driverPlan,
+  feedTarget,
+  updateDrive,
+  driveChecks,
+  finalDriveChecks,
+} from "./driver.js";
+import { LIBRARY } from "./library.js";
+import { predicateIssues } from "./predicates.js";
 import { hr } from "../scenes/lighting.js";
 var IO = "table-work-light-switch",
   Or = {
+    fasten: {
+      label: "Fasten plate",
+      objectLabel: "Powered driver dock",
+      targetLabel: "Captive plate",
+      targetRole: "fixture",
+      stages: driveStages,
+      description:
+        "Kinematic Panda · collect the matched driver, seat four captive fasteners diagonally and return the tool.",
+    },
     pickPlace: {
       label: "Pick & place",
       objectLabel: "Object",
@@ -67,6 +90,7 @@ var IO = "table-work-light-switch",
     },
   },
   Ao = {
+    ...driveLabels,
     approachPush: "Approach push",
     push: "Push to target",
     settlePush: "Verify slide",
@@ -79,8 +103,16 @@ var IO = "table-work-light-switch",
     releasePeg: "Release seated peg",
     extractPeg: "Pull clear of socket",
   },
-  w3 = ["wait", "retreat", "approachButton", "pressButton", "withdrawButton"];
+  w3 = [
+    ...Object.keys(driveLabels),
+    "wait",
+    "retreat",
+    "approachButton",
+    "pressButton",
+    "withdrawButton",
+  ];
 function qa(s, e, t = "") {
+  if (e === "fasten") return driverChoices(s);
   let n = (o) => ["part", "distractor"].includes(o.role),
     r = Or[e] || Or.pickPlace,
     i =
@@ -102,7 +134,9 @@ function qa(s, e, t = "") {
             (o) =>
               o.id !== t &&
               (r.targetRole === "support"
-                ? n(o) && ["blocks", "box", "tiles", "glb"].includes(o.type)
+                ? n(o) &&
+                  (["blocks", "box", "tiles", "glb"].includes(o.type) ||
+                    LIBRARY[o.type]?.kind === "box")
                 : r.targetRole === "socket"
                   ? o.type === "socket" && o.role === "fixture"
                   : o.role === "zone"),
@@ -114,6 +148,7 @@ function qa(s, e, t = "") {
   };
 }
 function Fa(s, e, t, n, r = {}) {
+  if (e === "fasten") return validateDriver(s, t, n);
   if (!Object.hasOwn(Or, e)) return "Choose a skill.";
   let { objects: i, targets: c, zones: o } = qa(s, e, t);
   if (!i.length)
@@ -322,6 +357,7 @@ function M7(s, e) {
   };
 }
 function g7(s, e) {
+  if (Ko(s, e)?.kind === "fasten") return beginDrive(s, e);
   let t = Ko(s, e);
   if (t) {
     if (!s.skillStates.has(t.id)) {
@@ -401,6 +437,7 @@ function g7(s, e) {
   }
 }
 function j7(s, e) {
+  if (Ko(s, e)?.kind === "fasten") return driverPlan(s, e);
   let t = Ko(s, e);
   if (!t || t.kind === "pickPlace") return null;
   let n = s.env,
@@ -512,6 +549,7 @@ function j7(s, e) {
   return null;
 }
 function N7(s, e, t) {
+  if (e?.kind === "spinBit") return { position: feedTarget(s, e) };
   if (
     !e ||
     !["insert", "extract"].includes(Ko(s, e)?.kind) ||
@@ -552,6 +590,7 @@ function N7(s, e, t) {
   };
 }
 function T7(s, e, t) {
+  if (Ko(s, e)?.kind === "fasten") return updateDrive(s, e, t);
   let n = Ko(s, e),
     r = n && s.skillStates.get(n.id);
   if (!r) return;
@@ -605,6 +644,7 @@ function T7(s, e, t) {
   }
 }
 function $l(s, e) {
+  if (Ko(s, e)?.kind === "fasten") return driveChecks(s, e);
   let t = Ko(s, e);
   if (!t) return null;
   let n = s.env,
@@ -790,6 +830,169 @@ function S7(s) {
   let n = [...e.values()].flatMap((r) =>
     ["releasePeg", "settlePush"].includes(r.kind) ? $l(s, r) : s.placement(r),
   );
-  return (t && n.push(...$l(s, t)), n);
+  return (t && n.push(...$l(s, t)), n.concat(finalDriveChecks(s)));
 }
 export { Ao, Or, w3, Fa, P3, g7, j7, N7, H3, $l, L7, S7, T7, O7, qa };
+
+// Return evidence in the same shape as the built-in skill checks. A failure
+// guard is green only when it did not trigger.
+export function stageGuards(runner, stage, phase) {
+  const env = runner.env;
+  const mm = (distance) => (1000 * distance).toFixed(1) + " mm";
+  return (stage[phase] ?? []).map((p, index) => {
+    const body = Ir(env, p.object);
+    const label =
+      (p.not ? "not " : "") +
+      p.kind +
+      "(" +
+      p.object +
+      (p.target ? ", " + p.target : "") +
+      ")";
+    const evidence = { ...p, phase, index, label };
+    if (!body) return { ...evidence, pass: false, value: "Missing body" };
+    let matched, value;
+    switch (p.kind) {
+      case "holding": {
+        const fingers = env.proxies
+          .filter((f) => f.kind.startsWith("finger"))
+          .slice(0, 2);
+        const count = fingers.filter((f) => z7(env, f.body, body)).length;
+        matched = count === 2;
+        value = count + " / 2 finger contacts";
+        break;
+      }
+      case "released":
+        matched = env.isOpen && !Ec(env, body);
+        value = !env.isOpen
+          ? "Closed"
+          : matched
+            ? "Open and clear"
+            : "Finger contact";
+        break;
+      case "settled": {
+        const speed = body.velocity.length(),
+          spin = body.angularVelocity.length();
+        matched = speed < 0.035 && spin < 0.3;
+        value = mm(speed) + "/s · " + spin.toFixed(2) + " rad/s";
+        break;
+      }
+      case "atTarget": {
+        const checks = runner.placement(
+          {
+            object: p.object,
+            target: p.target,
+            tolerance: stage.tolerance,
+            angle: stage.angle,
+          },
+          false,
+        );
+        const failed = checks.find((check) => !check.pass);
+        matched = !failed;
+        value = failed ? failed.label + " · " + failed.value : checks[0].value;
+        break;
+      }
+      case "contact":
+        matched = z7(env, body, Ir(env, p.target));
+        value = matched ? "In contact" : "Separated";
+        break;
+      case "minHeight":
+        matched = body.position.y >= p.metres;
+        value = mm(body.position.y) + " / min " + mm(p.metres);
+        break;
+      case "maxDisplacement": {
+        const distance = O3(pi(body), ds(runner, p.object).position);
+        matched = distance <= p.metres;
+        value = mm(distance) + " / max " + mm(p.metres);
+        break;
+      }
+      default:
+        throw Error("Unsupported predicate.");
+    }
+    if (p.not) matched = !matched;
+    return {
+      ...evidence,
+      pass: phase === "failure" ? !matched : matched,
+      value,
+    };
+  });
+}
+
+export function taskIssues(project) {
+  const errors = [];
+  const entities = new Map(project.entities.map((e) => [e.id, e]));
+  let held;
+  const blocks = new Map(project.task.blocks?.map((b) => [b.id, b]));
+  const offsets = new Map();
+  for (const [i, stage] of project.task.stages.entries()) {
+    const path = "/task/stages/" + i;
+    errors.push(...predicateIssues(stage, i, entities));
+    const block = blocks.get(stage.blockId);
+    if (block && block.kind !== "press") {
+      for (const key of ["object", "target", "destination"]) {
+        if (block[key] !== undefined && !entities.has(block[key]))
+          errors.push({
+            code: "missing_skill_entity",
+            path: path + "/" + key,
+            stageId: stage.id,
+            message: "Unknown " + key + " ID.",
+            remedy: "Update the skill inputs or restore the entity.",
+          });
+      }
+    }
+    if (block) {
+      const order = Or[block.kind].stages;
+      const offset = offsets.get(block.id) ?? 0;
+      offsets.set(block.id, offset + 1);
+      if (
+        order[offset] !== stage.kind ||
+        (project.task.stages[i + 1]?.blockId !== block.id &&
+          offset + 1 !== order.length)
+      )
+        errors.push({
+          code: "invalid_skill_order",
+          path: path + "/kind",
+          message: "Incomplete or reordered skill.",
+          remedy: "Use the complete sequence: " + order.join(", ") + ".",
+        });
+    }
+    if (
+      held &&
+      [
+        "grasp",
+        "graspPeg",
+        "retreat",
+        "approachPush",
+        "approachButton",
+        "takeDriver",
+      ].includes(stage.kind)
+    )
+      errors.push({
+        code: "occupied_gripper",
+        path: path + "/object",
+        message: "The gripper is occupied.",
+        remedy: "Release the held object before this action.",
+      });
+    if (["grasp", "graspPeg"].includes(stage.kind)) held = stage.object;
+    if (
+      [
+        "lift",
+        "move",
+        "place",
+        "release",
+        "alignPeg",
+        "releasePeg",
+        "insertPeg",
+        "extractPeg",
+      ].includes(stage.kind) &&
+      held !== stage.object
+    )
+      errors.push({
+        code: "missing_grasp",
+        path: path + "/object",
+        message: "Stage requires a held object.",
+        remedy: "Grasp this object before " + stage.kind + ".",
+      });
+    if (["release", "releasePeg"].includes(stage.kind)) held = undefined;
+  }
+  return errors;
+}

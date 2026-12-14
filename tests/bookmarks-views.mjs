@@ -11,6 +11,8 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({
     viewport: { width: 1600, height: 1000 },
+    // Keep the desktop layout while reducing SwiftShader work during stepped motion.
+    deviceScaleFactor: 0.5,
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -117,7 +119,7 @@ try {
   assert.equal(result.restored, "Home");
 
   console.log("Bookmark motion and robot isolation passed");
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForFunction(
     () => document.getElementById("bookmarkSave")?.onclick,
     undefined,

@@ -17,6 +17,29 @@ npm run test:pages
 
 Browser checks use installed Chrome with a temporary profile. Set `ARMATURE_BROWSER_CHANNEL` to another compatible installed channel for the integration and stress suites. The Pages check uses Chrome locally and Playwright Chromium in CI.
 
+## Studio projects and local agents
+
+Build once before running these commands. The offline project suites also run in the Pages workflow. The companion tests run locally and use loopback servers.
+
+| Command | Evidence |
+| --- | --- |
+| `npm run test:contract` | Agreement between browser and Node project schemas, catalog and validation |
+| `npm run test:library` | Visual and collision bounds, searchable assets, stable IDs, gallery and physical tray placement |
+| `npm run test:industrial` | Mounting-grid alignment, undo and manual thread preview |
+| `npm run test:fastening` | Both four-site projects, negative engagement cases, tool obstruction, custom pads, recording and replay |
+| `npm run test:experiment` | Preflight, repairs and deterministic execution |
+| `npm run test:agent` | CLI selection, revision guards, local sessions, review, approval and undo |
+
+For the cross-repository check, build this checkout first. From a sibling `robotics-agent-skills` checkout, run the following commands. They use the source checkout of the [harness](https://github.com/arpitg1304/robotics-agent-skills/tree/main/harness).
+
+```sh
+export ARMATURE_HOME="$(cd ../ARMATURE && pwd)"
+harness/bin/rah author run --project "$ARMATURE_HOME/examples/fasten-bolt.json" --summary
+harness/bin/rah author run --project "$ARMATURE_HOME/examples/fasten-screw.json" --summary
+```
+
+Look for four `fastener-seated` events in order 1, 4, 2, 3 and a parked tool. Read the [model limits](agent-authoring.md#robot-fastening) before interpreting the events.
+
 ## Checks
 
 - Source analysis detects unresolved application bindings.
@@ -54,3 +77,35 @@ Outputs live in `test-results/integration/`; worker and nominal kitting reports 
 No real robot, hardware calibration, stock LeRobot training/loader, external policy inference, phone backend/client, network pairing, or live gamepad is covered. Arbitrary GLB/STL assets, every skill/layout, large sweep throughput, long recording sessions, and cross-browser/GPU agreement are not established by this suite.
 
 Experimental Panda dynamics are checked for finite execution, not physical accuracy. Depth and instances are ideal visual-mesh ground truth, not validated sensor measurements. Successful scripted examples do not establish general task feasibility.
+
+## Reproduce the agent workflow
+
+Use Node.js 22+, Python 3.10+, Chrome and a matching [Robotics Agent Harness checkout](agent-authoring.md#run-a-python-policy-in-studio) in `../robotics-agent-skills` or set `ARMATURE_RAH_HOME` to its root. From the Armature repository, run the browser checks without encoding video.
+
+```sh
+npm ci
+npm run build
+node scripts/readme-agent.mjs --check
+```
+
+The [capture script](../scripts/readme-agent.mjs) types two fixed prompts into Studio and supplies scripted replies over a local connection. It needs no provider account. It reviews and applies the sorting project, checks that the simulated task succeeds, then accepts a change to the tracker starter policy and approves one local Python trial. The script checks that RAH reports a pass and samples the recorded replay.
+
+With FFmpeg on your path, run `node scripts/readme-agent.mjs` to regenerate [authoring.gif](media/authoring.gif) and [policy.gif](media/policy.gif). Check the prompts, proposed sequence, policy diff and final placement result at README width. The clips use accelerated playback and camera crops. For a live model session, [connect Codex to Studio](agent-authoring.md#chat-with-codex-inside-studio). Its proposals may differ.
+
+## Reproduce the README motion clips
+
+With Chrome installed and FFmpeg on your path, run these commands from the Armature root.
+
+```sh
+npm run build
+node scripts/readme-motion.mjs
+```
+
+The [capture script](../scripts/readme-motion.mjs) runs two unmodified example projects offline. It frames the robot with a temporary display camera, samples the simulation at fixed tick intervals and adds counters or a height trace for the GIFs. These overlays belong to the clips. The live Studio interface has its own controls. The script checks the outcome and tick count before encoding each clip.
+
+| Clip | Project | Simulation ticks | Playback |
+| --- | --- | ---: | ---: |
+| [Fastening](media/fastening.gif) | [Four captive M10 bolts](../examples/fasten-bolt.json) | 1,306 | 5× |
+| [Packing](media/packing.gif) | [Cube and tray](../examples/precision-packing.json) | 533 | 3× |
+
+If an intentional change affects timing, review the events and camera cuts before updating the expected duration. Check the first frame, the moment of engagement or release and the final result at README width.

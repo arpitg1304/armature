@@ -173,7 +173,7 @@ export function createWorkspaceComfort() {
   openPreview.id = "openCameraPreview";
   openPreview.className = "wide";
   openPreview.textContent = "Enlarge camera preview";
-  byId("panel-cameras").prepend(openPreview);
+  byId("panel-cameras").querySelector(".cameraMonitor").after(openPreview);
   const dialog = document.createElement("dialog");
   dialog.id = "cameraPreviewDialog";
   dialog.setAttribute("aria-labelledby", "cameraPreviewTitle");

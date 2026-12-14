@@ -1,5 +1,11 @@
+import { machineGrid } from "./machining.js";
+import {
+  placementChecks,
+  PlacementEvaluator,
+  sceneFailure,
+} from "./policy-objective.js";
 import { Kn, Bo, z3, validateTask, validateProject } from "./project.js";
-import { g7, j7, N7, H3, $l, L7, S7, T7, O7 } from "./skills.js";
+import { stageGuards, g7, j7, N7, $l, L7, S7, T7, O7 } from "./skills.js";
 import { hr } from "../scenes/lighting.js";
 var AuthoredTaskRunner = class {
   constructor(e, t) {
@@ -13,6 +19,7 @@ var AuthoredTaskRunner = class {
       (this.results = t.task.stages.map(() => ({
         status: "pending",
         attempts: 0,
+        retriesUsed: 0,
       }))),
       (this.events = []),
       (this.total = 0),
@@ -41,6 +48,9 @@ var AuthoredTaskRunner = class {
       checks: this.checks || [],
       results: Kn(this.results),
       events: Kn(this.events),
+      ...(this.drives
+        ? { fastening: Kn(Object.fromEntries(this.drives)) }
+        : {}),
     };
   }
   fail(e) {
@@ -58,25 +68,82 @@ var AuthoredTaskRunner = class {
         reason: e,
       }));
   }
+  // Total attempts include revisits from other stages. Each recovery edge
+  // consumes its own budget, which is never reset when rewinding.
+  recover(reason, guard) {
+    const stage = this.current,
+      result = this.results[this.index];
+    const detail = {
+      retryLimit: stage.retries,
+      retriesUsed: result.retriesUsed,
+    };
+    if (guard) detail.predicate = guard;
+    if (result.retriesUsed >= stage.retries) {
+      this.fail(stage.name + ": " + reason + ".");
+      Object.assign(this.events.at(-1), detail);
+      Object.assign(result, detail);
+      return false;
+    }
+    const start = stage.recovery
+      ? this.project.task.stages.findIndex((s) => s.id === stage.recovery)
+      : this.index;
+    if (start < 0 || start > this.index) {
+      this.fail("Invalid recovery stage.");
+      return false;
+    }
+    detail.retriesUsed = ++result.retriesUsed;
+    this.events.push({
+      type: "retry",
+      stage: stage.id,
+      step: this.env.steps,
+      reason,
+      from: this.project.task.stages[start].id,
+      ...detail,
+    });
+    for (let i = start; i <= this.index; i++)
+      this.results[i].status = "pending";
+    this.index = start;
+    return true;
+  }
+  start() {
+    const invalid = validateTask(this.project).errors[0];
+    if (invalid) return this.fail(invalid);
+    this.enter();
+  }
   enter() {
-    ((this.elapsed = 0),
-      (this.stable = 0),
-      (this.motionIndex = 0),
-      (this.motionTime = 0),
-      (this.status = "running"));
-    let e = this.current;
-    e &&
-      ((this.results[this.index].status = "running"),
-      this.results[this.index].attempts++,
-      g7(this, e),
-      this.status !== "failed" &&
-        ((this.motion = this.plan(e)),
-        this.events.push({
-          type: "stage-start",
-          stage: e.id,
-          step: this.env.steps,
-        }),
-        (this.reason = e.name)));
+    while (true) {
+      this.elapsed = this.stable = this.motionIndex = this.motionTime = 0;
+      this.status = "running";
+      this.motion = [];
+      this.checks = [];
+      const stage = this.current;
+      if (!stage) return;
+      const result = this.results[this.index];
+      result.status = "running";
+      result.attempts++;
+      delete result.seconds;
+      delete result.predicates;
+      this.events.push({
+        type: "stage-start",
+        stage: stage.id,
+        step: this.env.steps,
+      });
+      if (stage.preconditions?.length) {
+        this.checks = stageGuards(this, stage, "preconditions");
+        result.predicates = this.checks.slice();
+        const failed = this.checks.find((check) => !check.pass);
+        if (failed) {
+          if (this.recover("Precondition failed · " + failed.label, failed))
+            continue;
+          return;
+        }
+      }
+      g7(this, stage);
+      if (this.status === "failed") return;
+      this.motion = this.plan(stage);
+      this.reason = stage.name;
+      return;
+    }
   }
   plan(e) {
     let t = j7(this, e);
@@ -118,7 +185,7 @@ var AuthoredTaskRunner = class {
     );
   }
   action() {
-    this.status === "ready" && this.enter();
+    this.status === "ready" && this.start();
     let e = this.env,
       t = this.motion[this.motionIndex],
       n = t || this.motion.at(-1);
@@ -134,154 +201,18 @@ var AuthoredTaskRunner = class {
       d = e.ik(new e.T.Vector3(...(o?.position || c)), e.q, 24, h).q;
     return ((d[e.n] = n.width), d);
   }
-  placement(e, t = !0) {
-    let n = this.body(e),
-      r = Bo(this.project, e, this.env),
-      i = this.project.task.blocks?.find((O) => O.id === e.blockId),
-      c = this.project.entities.find(
-        (O) => O.id === (i?.kind === "extract" ? e.destination : e.target),
-      );
-    if (!n || !r)
-      return [
-        {
-          label: "Object and target exist",
-          pass: !1,
-          value: "Missing reference",
-        },
-      ];
-    let o = Math.hypot(
-        n.position.x - r[0],
-        n.position.y - r[1],
-        n.position.z - r[2],
-      ),
-      h = new this.env.T.Quaternion().setFromEuler(
-        new this.env.T.Euler(
-          ...c.rotation.map((O) => (O * Math.PI) / 180),
-          "XYZ",
-        ),
-      ),
-      d =
-        (2 *
-          Math.acos(
-            Math.min(
-              1,
-              Math.abs(
-                n.quaternion.x * h.x +
-                  n.quaternion.y * h.y +
-                  n.quaternion.z * h.z +
-                  n.quaternion.w * h.w,
-              ),
-            ),
-          ) *
-          180) /
-        Math.PI,
-      f = [
-        {
-          label: "Position error",
-          pass: o <= e.tolerance,
-          value: `${(o * 1e3).toFixed(1)} / ${(e.tolerance * 1e3).toFixed(0)} mm`,
-        },
-        {
-          label: "Orientation error",
-          pass: d <= e.angle,
-          value:
-            e.angle === 180
-              ? "Any orientation"
-              : `${d.toFixed(1)} / ${e.angle}\xB0`,
-        },
-      ],
-      p = this.project.entities.find((O) => O.id === e.object),
-      b = h.clone().invert(),
-      H = new this.env.T.Quaternion(
-        n.quaternion.x,
-        n.quaternion.y,
-        n.quaternion.z,
-        n.quaternion.w,
-      ),
-      P = this.env.objects.find((O) => O.composerId === c.id),
-      X = P?.position || {
-        x: c.position[0],
-        y: c.position[1],
-        z: c.position[2],
-      },
-      y = 0;
-    for (let O of [-1, 1])
-      for (let D of [-1, 1])
-        for (let L of [-1, 1]) {
-          let g = new this.env.T.Vector3(
-            O * p.dimensions[0],
-            D * p.dimensions[1],
-            L * p.dimensions[2],
-          )
-            .multiplyScalar(p.scale / 2)
-            .applyQuaternion(H)
-            .add(
-              new this.env.T.Vector3(
-                n.position.x - X.x,
-                n.position.y - X.y,
-                n.position.z - X.z,
-              ),
-            )
-            .applyQuaternion(b);
-          y = Math.max(
-            y,
-            Math.abs(g.x) - (c.dimensions[0] * c.scale) / 2,
-            Math.abs(g.z) - (c.dimensions[2] * c.scale) / 2,
-          );
-        }
-    if (i?.kind === "stack") {
-      let O = new this.env.T.Vector3(
-        n.position.x - X.x,
-        n.position.y - X.y,
-        n.position.z - X.z,
-      ).applyQuaternion(b);
-      f.push({
-        label: "Object centered over support",
-        pass:
-          Math.abs(O.x) < c.dimensions[0] * c.scale * 0.35 &&
-          Math.abs(O.z) < c.dimensions[2] * c.scale * 0.35,
-        value: "Center within support footprint",
-      });
-    } else
-      f.push({
-        label: "Object inside target footprint",
-        pass: y <= 0.002,
-        value: y <= 0.002 ? "Inside" : `${(y * 1e3).toFixed(1)} mm outside`,
-      });
-    return (
-      i?.kind === "stack" &&
-        t &&
-        f.push({
-          label: "Supported by selected object",
-          pass: this.env.world.contacts.some(
-            (O) => (O.bi === n && O.bj === P) || (O.bi === P && O.bj === n),
-          ),
-          value: "Measured body contact",
-        }),
-      t &&
-        (p.type === "insertion_peg"
-          ? f.push(...H3(this, n))
-          : f.push(
-              {
-                label: "Linear speed",
-                pass: n.velocity.length() < 0.035,
-                value: `${(n.velocity.length() * 1e3).toFixed(1)} / 35 mm/s`,
-              },
-              {
-                label: "Angular speed",
-                pass: n.angularVelocity.length() < 0.3,
-                value: `${n.angularVelocity.length().toFixed(2)} / 0.30 rad/s`,
-              },
-            ),
-        f.push({
-          label: "Gripper released",
-          pass: this.env.isOpen && !z3(this.env, n),
-          value: this.env.isOpen ? "Open" : "Closed",
-        })),
-      f
-    );
+  placement(stage, settled = true) {
+    return placementChecks(this.env, this.project, stage, settled, this);
   }
-  evaluate(e) {
+  evaluate(stage) {
+    const checks = this.evaluateSkill(stage);
+    if (stage.success?.length)
+      checks.push(...stageGuards(this, stage, "success"));
+    if (stage.failure?.length)
+      checks.push(...stageGuards(this, stage, "failure"));
+    return checks;
+  }
+  evaluateSkill(e) {
     let t = $l(this, e);
     if (t) return t;
     let n = this.env,
@@ -340,39 +271,14 @@ var AuthoredTaskRunner = class {
   update(e = 1 / 30) {
     if (["succeeded", "failed"].includes(this.status)) return;
     if (this.status === "ready") {
-      let i = validateTask(this.project);
-      if (i.errors.length) {
-        this.fail(i.errors[0]);
-        return;
-      }
-      if ((this.enter(), this.status === "failed")) return;
+      this.start();
+      if (this.status === "failed") return;
     }
-    if (
-      (L7(this, e),
-      (this.elapsed += e),
-      (this.total += e),
-      this.project.task.protectDistractors)
-    )
-      for (let i of this.project.entities.filter(
-        (c) => c.role === "distractor",
-      )) {
-        let c = this.env.objects.find((o) => o.composerId === i.id);
-        if (
-          c &&
-          Math.hypot(
-            ...i.position.map(
-              (o, h) => o - [c.position.x, c.position.y, c.position.z][h],
-            ),
-          ) > 0.015
-        ) {
-          this.fail(`${i.name} moved more than 15 mm.`);
-          return;
-        }
-      }
-    if (this.env.objects.some((i) => i.position.y < -0.3)) {
-      this.fail("An object fell off the table.");
-      return;
-    }
+    L7(this, e);
+    this.elapsed += e;
+    this.total += e;
+    const failure = sceneFailure(this.env, this.project);
+    if (failure) return this.fail(failure);
     if (!this.current) {
       this.checks = S7(this);
       let i = this.checks.every((c) => c.pass);
@@ -394,6 +300,14 @@ var AuthoredTaskRunner = class {
       this.motionTime >= n.seconds &&
         ((this.motionTime = 0), this.motionIndex++)),
       (this.checks = this.evaluate(t)));
+    const interrupted = this.checks.find(
+      (check) => check.phase === "failure" && !check.pass,
+    );
+    if (interrupted) {
+      if (this.recover("Failure condition · " + interrupted.label, interrupted))
+        this.enter();
+      return;
+    }
     let r =
       this.checks.every((i) => i.pass) &&
       this.motionIndex >= this.motion.length;
@@ -401,6 +315,12 @@ var AuthoredTaskRunner = class {
       ((this.stable = r ? this.stable + e : 0),
       r && this.stable + 1e-8 >= t.hold)
     ) {
+      if (t.success?.length || t.failure?.length) {
+        const result = this.results[this.index];
+        (result.predicates ??= []).push(
+          ...this.checks.filter((check) => check.phase),
+        );
+      }
       (Object.assign(this.results[this.index], {
         status: "passed",
         seconds: this.elapsed,
@@ -415,23 +335,13 @@ var AuthoredTaskRunner = class {
       return;
     }
     if (this.elapsed >= t.timeout) {
-      let i =
-        this.checks.find((c) => !c.pass)?.label ||
-        "Motion or hold duration exceeded timeout";
-      if (this.results[this.index].attempts <= t.retries) {
-        let c = t.recovery
-          ? this.project.task.stages.findIndex((o) => o.id === t.recovery)
-          : this.index;
-        this.events.push({
-          type: "retry",
-          stage: t.id,
-          step: this.env.steps,
-          reason: i,
-        });
-        for (let o = Math.max(0, c); o <= this.index; o++)
-          this.results[o].status = "pending";
-        ((this.index = Math.max(0, c)), this.enter());
-      } else this.fail(`${t.name}: ${i.toLowerCase()}.`);
+      const unmet = this.checks.find((check) => !check.pass);
+      const reason = unmet?.phase
+        ? "Success condition unmet · " + unmet.label
+        : (
+            unmet?.label || "Motion or hold duration exceeded timeout"
+          ).toLowerCase();
+      if (this.recover(reason, unmet?.phase ? unmet : undefined)) this.enter();
     } else
       this.reason =
         this.checks.find((i) => !i.pass)?.label || "Holding success conditions";
@@ -456,6 +366,15 @@ function installAuthoredTasks(
     b = s.prototype.distance,
     H = s.prototype.expertPlan;
   ((s.prototype.composerSpec = function (P) {
+    if (P.type === "machined")
+      return {
+        id: P.type,
+        label: P.name,
+        kind: "compound",
+        height: P.dimensions[1],
+        grip: P.dimensions[2],
+        ...machineGrid(P.recipe),
+      };
     return P.type === "glb" && P.collision?.kind === "mesh-boxes"
       ? {
           id: "glb",
@@ -489,6 +408,7 @@ function installAuthoredTasks(
     (s.prototype.reset = function (P = {}) {
       let X = P.composition ? validateProject(P.composition, h) : null;
       ((this.taskRunner = null),
+        (this.policyEvaluator = null),
         (this.composerFixtures = []),
         (this.composerButton = null),
         (this.skillWorkLights = void 0),
@@ -521,7 +441,8 @@ function installAuthoredTasks(
             new i(D, this.padMat, {
               friction: this.config.padFriction ?? 2.8,
               restitution: 0,
-              contactEquationStiffness: 1e6,
+              contactEquationStiffness:
+                this.config.contactModel === "coupled" ? 2000 : 1e6,
               contactEquationRelaxation: 4,
             }),
           ));
@@ -619,7 +540,9 @@ function installAuthoredTasks(
         (this.stable = 0),
         (this.terminated = !1),
         (this.truncated = !1),
-        (this.taskRunner = new AuthoredTaskRunner(this, X)),
+        P.controller === "external"
+          ? (this.policyEvaluator = new PlacementEvaluator(this, X))
+          : (this.taskRunner = new AuthoredTaskRunner(this, X)),
         { observation: this.observe(), info: this.info() }
       );
     }),
@@ -630,6 +553,21 @@ function installAuthoredTasks(
     }),
     (s.prototype.step = function (P) {
       let X = f.call(this, P);
+      if (this.policyEvaluator) {
+        this.terminated = this.policyEvaluator.update();
+        this.truncated =
+          !this.terminated &&
+          (!!this.policyEvaluator.failure ||
+            this.steps >= this.config.maxSteps);
+        this.lastReward = this.terminated ? 1 : this.truncated ? -1 : 0;
+        return {
+          ...X,
+          terminated: this.terminated,
+          truncated: this.truncated,
+          reward: this.lastReward,
+          info: this.info(),
+        };
+      }
       return this.taskRunner
         ? (this.taskRunner.update(),
           (this.terminated = this.taskRunner.status === "succeeded"),

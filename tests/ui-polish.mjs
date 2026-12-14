@@ -49,6 +49,28 @@ try {
     await page.locator("#episodeList").textContent(),
     /Your first recording/,
   );
+  // Search must reveal collapsed settings without applying their values.
+  await page.keyboard.press("Control+k");
+  await page.locator("#settingsSearch input").fill("coupled friction");
+  await page.keyboard.press("Enter");
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    "contactModel",
+  );
+  assert.equal(await page.inputValue("#contactModel"), "legacy");
+  await page.selectOption("#contactModel", "coupled");
+  assert.equal(await page.textContent("#activeContacts"), "Legacy");
+  assert.equal(await page.locator("#activeContacts[data-pending]").count(), 1);
+  await page.click("#reset");
+  assert.equal(await page.textContent("#activeContacts"), "Coupled friction");
+  await page.click("#tab-scene");
+  await page.click("#openPhysics");
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    "contactModel",
+  );
+  await page.selectOption("#contactModel", "legacy");
+  await page.click("#reset");
   await page.locator("#tab-advanced").click();
   assert(await page.locator("#bookmarkEmpty").isVisible());
   await page.locator("#bookmarkName").fill("Inspection pose");

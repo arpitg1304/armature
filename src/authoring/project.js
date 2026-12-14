@@ -1,4 +1,10 @@
-import { Ao, Or, w3, Fa, P3 } from "./skills.js";
+import { padLimits } from "../robots/finger-pads.js";
+import { machineGrid } from "./machining.js";
+import { order } from "./driver.js";
+import { LIBRARY } from "./library.js";
+import { predicateIssues } from "./predicates.js";
+import { validateCameraConfig } from "../sensors/calibration.js";
+import { Ao, Or, w3, Fa, P3, taskIssues } from "./skills.js";
 import {
   validateImportedCollision,
   validateImportOptions,
@@ -35,6 +41,13 @@ function validateProject(s, e) {
   if (!s || s.format !== "armature-project" || s.version !== 1)
     throw Error("Choose an Armature project JSON (version 1).");
   let t = Kn(s);
+  if (t.fingerPads !== undefined) {
+    if (t.robotId !== "panda" || t.physicsMode !== "kinematic")
+      throw Error("Custom pads require kinematic Panda.");
+    for (const [key, [lo, hi]] of Object.entries(padLimits))
+      ei(t.fingerPads?.[key], lo, hi, "Pad " + key);
+  }
+  if (t.cameras !== undefined) t.cameras = validateCameraConfig(t.cameras);
   if (
     ((t.name = Ys(t.name, "Project name")),
     !["panda", "so101", "ur5e", "xarm6"].includes(t.robotId))
@@ -59,7 +72,8 @@ function validateProject(s, e) {
       throw Error("Unsupported object role.");
     if (
       !e.includes(h.type) &&
-      !["box", "zone", "glb", "socket"].includes(h.type)
+      !Object.hasOwn(LIBRARY, h.type) &&
+      !["box", "zone", "glb", "socket", "machined"].includes(h.type)
     )
       throw Error("Unsupported object type.");
     if (
@@ -79,6 +93,31 @@ function validateProject(s, e) {
         Math.min(h.dimensions[0], h.dimensions[2]) - 0.008,
         "Socket opening",
       );
+    }
+    if (h.type === "machined") {
+      const grid = machineGrid(h.recipe);
+      if (
+        h.role !== "fixture" ||
+        grid.dims.some((d, i) => Math.abs(d - h.dimensions[i]) > 1e-9)
+      )
+        throw Error(
+          "Machined fixtures must have the dimensions of their recipe.",
+        );
+    } else if (h.recipe !== undefined)
+      throw Error("Only machined fixtures use a recipe.");
+    if (Object.hasOwn(LIBRARY, h.type)) {
+      const spec = LIBRARY[h.type];
+      if (
+        spec.dims.some((d, index) => Math.abs(d - h.dimensions[index]) > 1e-9)
+      )
+        throw Error("Use uniform scale to resize library geometry.");
+      if (
+        (spec.role === "fixture" && h.role !== "fixture") ||
+        h.role === "zone"
+      )
+        throw Error(
+          "Library fixtures must stay fixed. Use a zone for a target.",
+        );
     }
     if (!/^#[\da-f]{6}$/i.test(h.color)) throw Error("Choose a valid color.");
     if (
@@ -108,7 +147,9 @@ function validateProject(s, e) {
     throw Error("A task supports up to 80 stages.");
   t.task.name = Ys(t.task.name, "Task name");
   let r = new Set();
-  for (let h of t.task.stages) {
+  for (let [index, h] of t.task.stages.entries()) {
+    const issue = predicateIssues(h, index)[0];
+    if (issue) throw Error(issue.path + " " + issue.message);
     if ((Ys(h.id, "Stage ID"), r.has(h.id)))
       throw Error("Stage IDs must be unique.");
     if (!Object.hasOwn(Ra, h.kind)) throw Error("Unsupported stage type.");
@@ -214,7 +255,17 @@ function validateTask(s) {
         t.push(
           `${i.name} may intersect the table. Use \u201CRest on table\u201D.`,
         ));
-  return { errors: [...new Set(e)], warnings: [...new Set(t)] };
+  const issues = taskIssues(s);
+  for (const issue of issues) {
+    const index = Number(issue.path.split("/")[3]);
+    issue.stageId = r[index].id;
+    issue.message = "Stage " + (index + 1) + ": " + issue.message;
+  }
+  return {
+    errors: [...new Set([...e, ...issues.map((issue) => issue.message)])],
+    warnings: [...new Set(t)],
+    issues,
+  };
 }
 function createStage(s, e = "", t = "") {
   return {
@@ -263,6 +314,15 @@ function E7(s, e, t, n, r = {}) {
     );
   let o = c.stages.map((f) => createStage(f, t, n)),
     h = V7(o, t, n);
+  if (e === "fasten")
+    order.forEach((slot, j) => {
+      const align = o[1 + 2 * j],
+        spin = o[2 + 2 * j];
+      align.name += " · " + (slot + 1);
+      spin.name += " · " + (slot + 1);
+      align.retries = spin.retries = 1;
+      spin.recovery = align.id;
+    });
   ((h.kind = e),
     (h.name = c.label),
     e === "insert" && (h.depth = r.depth),
@@ -331,28 +391,26 @@ function F7(s, e) {
       s.task.stages.some((r) => r.blockId === n.id),
     ));
 }
-function Ia(s, e, t) {
-  let n = s.task.stages.find((o) => o.id === e),
-    r = ih(s),
-    i = n?.blockId ? s.task.stages.filter((o) => o.blockId === n.blockId) : r,
-    c = i.findIndex((o) => o.id === e);
-  return c >= 0 && c + t >= 0 && c + t < i.length;
+// A skill has a fixed internal sequence. Reorder it as one unit, just
+// as moveStage does for an agent. Keep block order aligned with execution.
+function Ia(project, id, delta) {
+  const groups = ih(project);
+  const index = groups.findIndex((group) => group.id === id);
+  return index >= 0 && index + delta >= 0 && index + delta < groups.length;
 }
-function D3(s, e, t) {
-  if (!Ia(s, e, t)) return;
-  let n = s.task.stages.find((r) => r.id === e);
-  if (n?.blockId) {
-    let r = s.task.stages.indexOf(n);
-    [s.task.stages[r], s.task.stages[r + t]] = [
-      s.task.stages[r + t],
-      s.task.stages[r],
-    ];
-  } else {
-    let r = ih(s),
-      i = r.findIndex((c) => c.id === e);
-    (([r[i], r[i + t]] = [r[i + t], r[i]]),
-      (s.task.stages = r.flatMap((c) => c.stages)));
-  }
+function D3(project, id, delta) {
+  if (!Ia(project, id, delta)) return;
+  const groups = ih(project);
+  const index = groups.findIndex((group) => group.id === id);
+  [groups[index], groups[index + delta]] = [
+    groups[index + delta],
+    groups[index],
+  ];
+  project.task.stages = groups.flatMap((group) => group.stages);
+  if (project.task.blocks)
+    project.task.blocks = groups
+      .filter((group) => group.block)
+      .map((group) => group.block);
 }
 function Bo(s, e, t = null) {
   let n = P3(s, e, t);

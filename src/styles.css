@@ -602,9 +602,6 @@ pre {
   .cameraFeeds {
     width: 120px;
   }
-  .cameraFeeds .feed:nth-child(2) {
-    display: none;
-  }
 }
 @media (max-width: 800px) {
   .app {
@@ -648,9 +645,6 @@ pre {
     width: 110px;
     top: 130px;
     right: 12px;
-  }
-  .cameraFeeds .feed:nth-child(2) {
-    display: none;
   }
   .views {
     top: 85px;
@@ -2005,26 +1999,6 @@ header > span {
   color: #eff7f4;
   box-shadow: 0 1px 4px #0004;
 }
-.buildEntry {
-  border: 1px solid #45584f;
-  border-radius: 10px;
-  padding: 16px;
-  margin-bottom: 24px;
-  background: linear-gradient(125deg, #26382e, #1c2830);
-}
-.buildEntry b {
-  font-size: 16px;
-}
-.buildEntry p {
-  font-size: 14px;
-  line-height: 1.5;
-  color: #b7c9c6;
-  margin: 8px 0;
-}
-.buildEntry button {
-  font-weight: 600;
-  background: #2c3c35;
-}
 .builderPanel {
   font-size: 14px;
   line-height: 1.45;
@@ -2376,6 +2350,13 @@ header > span {
   border: 1px solid #516774;
   border-radius: 10px;
   box-shadow: 0 5px 20px #0004;
+}
+.buildToolbar.reviewLabel {
+  color: #c3ef74;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 10px 14px;
+  pointer-events: none;
 }
 .buildToolGroup {
   display: flex;
@@ -3222,3 +3203,73 @@ header > span {
   font-size: 12px;
   background-color: rgba(27, 37, 43, 0.95);
 }
+
+/* Composer library and stage conditions */
+#buildLibrary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  background: #23373c;
+  border: 1px solid #49626a;
+  color: #eff7f9;
+  padding: 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+#buildLibrary:hover { border-color: #bce884; }
+#buildLibrary span { margin-left: auto; font: 12px system-ui; }
+#buildLibrary span, #buildLibrary svg { color: #c3ef74; }
+.stagePhase { margin-top: 16px; }
+.stagePhase > div:first-child { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.stagePhase button { font-size: 12px; padding: 6px 9px; }
+.stageRule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  gap: 6px;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid #3e535e;
+  background: #14252d;
+  border-radius: 9px;
+}
+.stageRule > * { min-width: 0; grid-column: 1 / -1; }
+.stageRule > select:first-child { grid-column: 1; }
+.stageRule > button { grid-column: 2; font-size: 16px; }
+.stageRule > div:empty { display: none; }
+.stageRule select, .stageRule .buildMeta { margin: 0; }
+.stageRule input { margin-top: 5px; }
+
+#turnLab {
+  background: var(--studio-panel);
+  color: #edf4f9;
+  border: 1px solid var(--studio-border);
+  border-radius: 18px;
+  padding: 20px;
+  width: min(490px, 94vw);
+  box-shadow: 0 26px 90px #0009;
+}
+#turnLab::backdrop { background: #040b13ae; }
+#turnLab header, .turnStats, .turnActions { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+#turnLab small, .turnStats output { color:var(--studio-accent); }
+#turnLab small { letter-spacing:.12em; font-size:10px; }
+#turnLab h2 { color: #edf4f9; text-transform:none; letter-spacing:normal; font-size:21px; margin:5px 0 12px; }
+.turnView { background:radial-gradient(ellipse at center,#35485b,#101820); margin:12px 0; height:min(32vh,290px,60vw); touch-action:none; cursor:ew-resize; border-radius:10px; overflow:hidden; }
+.turnView canvas { width:100%; height:100%; }
+.turnStats { font:14px ui-monospace,monospace; }
+#turnLab progress { width:100%; height:8px; margin:10px 0 14px; accent-color:var(--studio-accent); }
+.turnActions button { flex:1 auto; padding:10px 5px; }
+#turnLab p { color:var(--studio-muted); font-size:12px; line-height:1.55; margin-bottom:0; }
+
+.driveProgress { display:grid; grid-template-columns:1.3fr repeat(4,1fr); gap:8px; font-variant-numeric:tabular-nums; }
+.driveProgress > div + div { border-left:1px solid #3a4d59; padding-left:10px; }
+.driveProgress .seated b { color:var(--studio-accent); }
+@media(max-width:1200px){
+ .driveProgress { grid-template-columns:repeat(4,1fr); gap:2px; }
+ .driveProgress > div:first-child {display:none}
+ .driveProgress > div + div { padding-left:4px; }
+ .driveProgress b,.driveProgress small { font-size:11px; }
+}
+
+.driveExampleRow { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) auto; }
+.driveExampleRow select { min-width:0; }

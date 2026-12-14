@@ -1,82 +1,116 @@
-# ARMATURE
+<h1 align="center">ARMATURE</h1>
+<p align="center"><strong>An agent-native robotics simulator that runs in your browser.</strong><br>
+Describe the task. Review the workcell. Run the robot. Give your agent the evidence to improve the next attempt.</p>
 
-**Build a robot workspace. Teach a task. Inspect what happened.**
+<p align="center">
+  <a href="#work-with-an-agent"><strong>Connect your agent</strong></a> &nbsp;·&nbsp;
+  <a href="https://arpitg1304.github.io/armature/">Open Studio</a> &nbsp;·&nbsp;
+  <a href="docs/examples.md">Example prompts</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Documentation</a> &nbsp;·&nbsp;
+  <a href="docs/architecture.md">Architecture</a>
+</p>
 
-ARMATURE is a browser-based robotics studio for scene authoring, demonstration recording, and repeatable experiments. Set up a kitting cell, compose a pick-and-place sequence, capture camera observations, and inspect failures—all in a single self-contained page.
+> Build a Panda cell to sort red and blue cubes into matching zones.
 
-**[Launch the simulator →](https://arpitg1304.github.io/armature/)** · [Architecture](docs/architecture.md) · [Validation](docs/validation.md)
+![A user types a request in Studio's Agent workspace. Studio previews two cubes, matching zones and a 12-stage task. The user reviews the sequence, applies the edit and runs the Panda.](docs/media/authoring.gif)
 
-![ARMATURE running a Franka Panda robot in its kitting cell, with task controls and camera views](docs/images/armature-studio.png)
+**The scene and the task are both editable by an agent.** Your coding agent can inspect the current project, search for parts, propose an edit and test a copy. You review the 3D changes and the sequence before applying them. If a grasp fails, the agent can read the failed check and simulation tick, change one parameter and try again.
 
-### From workbench to experiment
+## Give the same robot a Python policy
 
-| Create | Run | Understand |
-| --- | --- | --- |
-| Arrange parts, targets, and fixtures with scene editing and undo. | Compose task stages or take over manually to record demonstrations. | Scrub recordings and inspect failed stress trials. |
-| Choose Panda, SO-101, UR5e, or xArm 6. | Try kitting, transfer, sorting, stacking, insertion, and lighting tasks. | Compare seeded trial sweeps and reproduce individual rollouts. |
-| Import static objects and configure cameras and lighting. | Export demonstrations in a LeRobot v3-style dataset layout. | Capture RGB and separate synthetic depth/instance snapshots. |
+> Write a Python policy. Track both cubes, check the grip and slow down before release.
 
-The studio opens on a **Franka Panda in a Blender-built kitting cell**; switch to SO-101, UR5e, or xArm 6 from the robot selector. Robot assets, scenery, styles, code, and simulation workers are embedded in the generated HTML. Download the page and run the core simulator offline—no application server or Blender installation required.
+![A second chat request opens a Python diff. The user accepts the draft and approves a trial. Studio replays both transfers alongside their Python steps and measured result.](docs/media/policy.gif)
 
-### Try a first task
+The [Robotics Agent Harness](https://github.com/arpitg1304/robotics-agent-skills) ran the revised tracker policy on a copy of the same workcell. Both cubes passed the placement and release checks in **937 ticks**, with **8.2 mm** worst placement error. Select a step in the replay to inspect the corresponding Python line or tracker reading.
 
-1. [Open ARMATURE](https://arpitg1304.github.io/armature/) in a browser with WebGL enabled.
-2. Choose **Kitting cell / SO-101 / Pack a parts kit** and run the task.
-3. Explore **Demonstrate** to record an episode, **Cameras** to inspect observations, or **Tools** to run stress trials.
-4. Change the layout or experiment settings and compare the result.
+*Both clips use [scripted chat responses](docs/validation.md#reproduce-the-agent-workflow) for repeatability. The Studio edits, simulated motion, Python execution and results come from actual runs. Playback is accelerated.*
 
-### Bookmarks and workspace views
+## Build locally
 
-In **Tools → Robot bookmarks**, name and save the current joint/gripper pose. Bookmarks are stored in this browser separately for each robot. **Move to pose** uses the existing kinematic servos; **Stop move** pauses it. These are joint-space moves, not collision-planned paths. Reset ended episodes before moving.
-
-Use the **View** dropdown above the workspace to choose **Orbit**, **Front**, **Overhead**, **Gripper close-up**, or **Wide bench** to inspect the scene. **Restore view** returns to the view from before the first preset. Gripper is a snapshot of the current tool location, not a tracking camera. These controls do not change dataset cameras or recorded RGB.
-
-### Workspace comfort
-
-Drag the sidebar edge to resize it; double-click to restore its default width. Keyboard users can focus the divider and use arrow keys or Home. Sidebar width, visible panels, accordion sections, recorder expansion and collapsed thumbnails are remembered in this browser. Robot, task and experiment settings are not restored by this preference feature. **Tools → Reset workspace preferences** resets the layout without deleting bookmarks.
-
-Click a workspace camera thumbnail, or **Cameras → Enlarge camera preview**, to open a larger view. Switch between overhead and wrist cameras; Escape closes it and returns focus. This magnifies existing camera pixels without increasing recording resolution.
-
-In **Tools → Robot bookmarks**, rename the selected pose or export/import JSON for the selected robot. Imports validate the robot, joint names, units and servo limits before adding any poses. Name conflicts get an imported suffix; existing poses are never overwritten.
-
-### Run and develop locally
-
-Requires Node.js 22+.
+Use **Node.js 22+** from the repository root.
 
 ```sh
 npm ci
 npm run build
 ```
 
-Open `dist/robotics-arm-studio.html`. Edit the modules in `src/` and rebuild; the generated page contains everything needed for the core simulator.
+Open `dist/robotics-arm-studio.html` for the simulator or `dist/armature-agent.html` for the offline proposal editor. In the editor, choose **Preview example** to review a two-block sorting task in 3D before applying it. Both files work offline.
+
+### Work with an agent
+
+Install and sign in to your preferred CLI, then choose a session.
+
+| Command | Where you chat |
+| --- | --- |
+| `npm run studio -- codex` | Inside the Studio Agent panel |
+| `npm run studio -- codex --terminal` | Codex in your terminal |
+| `npm run studio -- claude` | Claude Code in your terminal |
+
+Open the private link printed in your terminal. Try the sorting prompt above, then ask your agent to investigate a failure.
+
+> Run the sort on a copy. If a grasp fails, show me the first failed check and its tick. Test one repair without changing the success conditions. If it passes, show me the final placement checks.
+
+Review **Before → Changes → After**. You decide whether to apply the edit and when to run it. Messages go to the selected provider. Read the [access and approval guide](docs/agent-authoring.md#chat-with-codex-inside-studio) before sharing a project. Export the project before closing the session.
+
+The local companion uses the [Robotics Agent Harness](https://github.com/arpitg1304/robotics-agent-skills) to [run restricted Python](docs/agent-authoring.md#run-a-python-policy-in-studio) on Panda tracker pick-and-place tasks and [compare policies](docs/agent-authoring.md#compare-python-policies) on matched seeds.
+
+## Try an industrial workcell
+
+![Franka Panda collects a powered driver, tightens four captive M10 bolts diagonally and returns the tool to its dock. Each bolt has its own progress indicator.](docs/media/fastening.gif)
+
+*Four bolts, one driver, eleven stages. The [M10 project](examples/fasten-bolt.json) at 5× speed.*
+
+[Open Studio](https://arpitg1304.github.io/armature/) in a WebGL browser or [build this checkout](#build-locally) for the latest examples. To run offline, choose **Tools → About this simulation → Download standalone HTML**. One file includes the simulator, robots, scenes and workers. No account or server required.
+
+1. Under **Setup → Presets → Robot & environment**, choose **Industrial workbench**.
+2. Select **4 × M10 bolts**, then **Open task → Run task**. Watch the Panda tighten bolts in the order **1 → 4 → 2 → 3**.
+3. Try [four M6 screws](examples/fasten-screw.json). Each screw takes four turns to close a 4 mm gap. The M10 bolts take six turns to close 9 mm.
+
+The [fastening skill](docs/agent-authoring.md#robot-fastening) counts spindle rotation only while the bit is aligned and the grip is closed. It models an ideal latch and thread. It cannot predict torque, preload or grip reliability on hardware.
+
+## How small can the tray be?
+
+![Panda moves a 40 mm cube into a shallow tray while the workcell tracks the lift and release.](docs/media/packing.gif)
+
+*[Precision packing](examples/precision-packing.json) at 3× speed. A successful release requires contact with the tray and a settled cube.*
+
+Download the project JSON and open it through **Setup → Composer → Open project**. In **Task builder**, expand **Pick & place** and inspect **Release & settle → Stage conditions**. Now try a smaller tray. Can the gripper still release the cube without hitting a wall?
+
+| To explore | Start here |
+| --- | --- |
+| Layout and clearance | Browse [191 parts and fixtures](docs/agent-authoring.md#search-and-place-library-objects), import a mesh or [machine a pocket array](docs/agent-authoring.md#machined-fixtures-and-array-loading). |
+| Demonstrations | Use **Teach** for manual control. Record an episode, scrub the replay and [check the exported dataset](docs/validation.md#independent-dataset-checks). |
+| Failure analysis | Reproduce [a missed grasp](docs/examples.md#try-a-reproducible-failure-first), inspect the first failed check and compare a repair across seeds. |
+| Perception | Calibrate [project cameras](docs/agent-authoring.md#save-and-edit-camera-calibration) or try [a pick with RGB-D alone](docs/examples.md#pick-a-block-with-rgb-d-alone). |
+
+## Reproduce the fastening run without a browser
 
 ```sh
-npm test                 # source bindings, protocols, features, worker and task physics
-npm run test:browser     # Chrome: simulation, authoring, sensors, recording and research tasks
-npm run test:stress-ui   # Chrome: worker sweeps, export, replay and reproduction
-npm run build:pages      # create _site/index.html for static hosting
-npm run test:pages       # Chrome: check the deployed page layout and runtime
+node -p 'JSON.stringify({op:"run", project:require("./examples/fasten-bolt.json")})' \
+  | node dist/armature-experiment.mjs > dist/fastening-run.json
+
+node -p 'require("./dist/fastening-run.json").result.checks'
 ```
 
-GitHub Actions runs tests and a Chromium smoke check, then deploys successful pushes to `main`. See [deployment](docs/deployment.md) for details.
+The [headless runner](docs/agent-authoring.md#headless-interface) reports the parked driver and six turns at each seat. The JSON also includes stage events, diagnostics and a run manifest. Studio and Node share the [project schema and capability catalog](docs/agent-authoring.md#read-and-validate-v1).
 
-### What the simulator models
+## Choose a simulation path
 
-ARMATURE is an experiment and authoring prototype. Default robot motion uses **velocity-limited kinematic servos with approximate collision proxies**; movable objects use Cannon-es physics. This is not a validated torque-dynamics simulator, a MuJoCo-fidelity model, or evidence of sim-to-real transfer. A separate Panda constraint-dynamics mode is experimental and unvalidated.
+| Environment | Robots and scope |
+| --- | --- |
+| **Studio** | Franka Panda, SO-101, UR5e and xArm 6. Velocity-limited kinematic servos and Cannon-es contacts by default. An experimental constraint-dynamics mode is available for Panda. |
+| **[Dynamics Studio](docs/dynamics-studio.md)** | Separate offline MuJoCo WebAssembly build for Panda and SO-101 block transfers. Includes joint control and state inspection. |
+| **[Native MuJoCo](docs/mujoco-parity.md)** | The harness runs native physics and can stream frames to Studio for inspection. |
 
-The kitting cell's peripheral bins and fixtures are mostly visual scenery; authored objects have separate collision approximations. Dataset exports have independent Parquet/PNG checks, but stock LeRobot loading and training remain unverified. Phone pairing needs a separate backend and phone client, which this repository does not provide.
+Studio uses approximate collision geometry. Some kitting-cell scenery is visual only. A pass means the simulated run met the project’s success conditions. Hardware performance and sim-to-real transfer require independent validation.
 
-### Research and deeper inspection
+## Develop and verify
 
-Memory tasks are hidden in the default studio. Append `?memory=1` to enable the research interface. Privileged evaluator data is kept separate from memory-policy observations, and debug overlays are excluded from recorded RGB. The general simulator API still exposes privileged state; an external policy-inference bridge is not yet implemented.
+Edit `src/` and rebuild. Run `npm test` for core checks and `npm run test:fastening` with Chrome installed for the driver examples, failure cases and replay.
 
-- [Architecture and observation boundaries](docs/architecture.md)
-- [Kitting cell assets and Blender authoring](docs/kitting-cell.md)
-- [Validation coverage and dataset checks](docs/validation.md)
-- [Research directions](docs/next-improvements.md)
+[Architecture](docs/architecture.md) · [Workspace and physics reference](docs/reference.md) · [Validation](docs/validation.md) · [Deployment](docs/deployment.md) · [All documentation](docs/README.md)
 
-### License
+## License
 
-Copyright © 2026 Arpit Gupta. ARMATURE is licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`), without warranty.
-
-Bundled dependencies and robot assets retain their own licenses and attribution requirements. The standalone page includes the application license and [third-party notices](assets/third-party-notices.json).
+Copyright © 2026 Arpit Gupta. [GNU GPL v3.0 only](LICENSE), without warranty. Bundled dependencies and robot assets retain their own licenses. The standalone page includes the application license and [third-party notices](assets/third-party-notices.json).

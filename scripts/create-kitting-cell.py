@@ -1,9 +1,11 @@
 """Author the cell in Blender; export static, Y-up render geometry for Three.js.
 Run with Blender --background --python scripts/create-kitting-cell.py, or bpy Python.
+Append -- --precision-only to generate just the optional spectator asset,
+leaving the sensor geometry and editable base file untouched.
 Visual fixtures stay outside the central manipulation area. No physics is exported.
 """
 from pathlib import Path
-import bpy, math, json, gzip, base64
+import bpy, math, json, gzip, base64, sys
 from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'assets/scenes';OUT.mkdir(parents=True,exist_ok=True)
@@ -43,6 +45,129 @@ def label(name,text,center,size,material,flat=False):
  bpy.ops.object.text_add(location=pos(center));o=bpy.context.object;o.name=name;o.data.body=text;o.data.size=size;o.data.extrude=.00015;o.data.align_x='LEFT';o.data.materials.append(material)
  if not flat:o.rotation_euler=(math.pi/2,0,0)
  bpy.ops.object.convert(target='MESH');return o
+
+# Bake evaluated bevels/normals and combine by material.
+def export_scene(scene,filename):
+ groups={};depsgraph=bpy.context.evaluated_depsgraph_get()
+ for obj in scene.objects:
+  if obj.type!='MESH':continue
+  evaluated=obj.evaluated_get(depsgraph);mesh=evaluated.to_mesh();mesh.calc_loop_triangles()
+
+  normal_matrix=obj.matrix_world.to_3x3().inverted().transposed()
+  for tri in mesh.loop_triangles:
+   name=obj.data.materials[tri.material_index].name
+   g=groups.setdefault(name,{'positions':[],'normals':[]})
+   for li in tri.loops:
+    loop=mesh.loops[li];v=obj.matrix_world@mesh.vertices[loop.vertex_index].co;n=(normal_matrix@mesh.corner_normals[li].vector).normalized()
+    g['positions'].extend(round(q,6) for q in (v.x,v.z,-v.y));g['normals'].extend(round(q,5) for q in (n.x,n.z,-n.y))
+  evaluated.to_mesh_clear()
+ for name,g in groups.items():
+  bs=materials[name].node_tree.nodes.get('Principled BSDF');g['color']=list(bs.inputs['Base Color'].default_value)[:3];g['metalness']=bs.inputs['Metallic'].default_value;g['roughness']=bs.inputs['Roughness'].default_value
+ payload={'schema':'armature-static-scene-v1','generator':'Blender '+bpy.app.version_string,'units':'metres','up':'Y','physics':'visual-only; existing flat table collider remains','groups':groups}
+ raw=json.dumps(payload,separators=(',',':')).encode();encoded=base64.b64encode(gzip.compress(raw,mtime=0)).decode();(OUT/filename).write_text(encoded)
+ print('Exported',sum(len(g['positions'])//9 for g in groups.values()),'triangles;',len(groups),'material batches;',len(encoded),'base64 bytes')
+
+def precision_layer():
+    """Studio-only hardware and markings, aligned to the base in metres."""
+    # Build a chamfered head with a recessed hex socket. Use six equal
+    # segments per side so the recess is flat-sided and the rim is round.
+    def screw(x, y, z, front=False, r=.006):
+        vertices, faces = [], []
+        count = 36
+        for radius, height, hexagon in [(r, 0, False), (r, .002, False),
+                                         (r*.85, .0028, False), (r*.46, .0028, True),
+                                         (r*.46, .0003, True)]:
+            for n in range(count):
+                angle = 2*math.pi*n/count
+                d = radius
+                if hexagon:
+                    d *= math.cos(math.pi/6)/math.cos(angle % (math.pi/3) - math.pi/6)
+                vertices.append((d*math.cos(angle), d*math.sin(angle), height))
+        for ring in range(4):
+            for i in range(count):
+                a, b = ring*count+i, ring*count+(i+1)%count
+                faces.append((a, b, b+count, a+count))
+        faces.append(tuple(range(4*count,5*count)))
+        mesh = bpy.data.meshes.new('Socket head')
+        mesh.from_pydata(vertices, [], faces)
+        mesh.materials.append(steel)
+        mesh.materials.append(black)
+        for face in mesh.polygons:
+            face.material_index = int(face.index >= 3*count)
+        obj = bpy.data.objects.new('Socket head',mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.location = pos((x,y,z))
+        if front:
+            obj.rotation_euler.x = math.pi/2
+
+    for side in (-1,1):
+        # Mounting feet, extrusion channels and bracket fasteners.
+        x = side*.91
+        box('Column foot',(x,.006,-.72),(.142,.012,.15),steel,.004)
+        box('Foot isolator',(x,.001,-.72),(.15,.002,.158),black,.0006)
+        for dx in (-.05,.05):
+            for dz in (-.054,.054):
+                screw(x+dx,.012,-.72+dz,r=.008)
+        for dx in (-.021,.021):
+            for y in (.055,.94):
+                screw(x+dx,y,-.6845,True,.007)
+        for dx in (-.011,.011):
+            box('Channel lip',(x+dx,.5,-.696),(.004,.81,.004),steel,.001)
+        box('Slot',(x+side*.023,.5,-.72),(.001,.98,.01),black,.0002)
+        for z in (-.73,-.71):
+            box('Slot edge',(x+side*.024,.5,z),(.004,.98,.004),steel,.001)
+        for z in (-.247,.285):
+            # Snap and insulating washer on each corner of the mat.
+            sx = -.10+side*.525
+            cylinder('ESD washer',(sx,.0016,z),.010,.002,black)
+            screw(sx,.0026,z)
+        for y in (.35,.78):
+            screw(side*.84,y,-.745,True)
+        box('ESD edge',(-.10+side*.548,.0008,.02),(.003,.0003,.61),teal,0)
+        for z in (.335,.485):
+            screw(-.90+side*.099,.083,z,r=.005)
+
+    box('Gantry slot',(0,1.03,-.689), (1.88,.010,.002),black,.0005)
+    for y in (1.021,1.039):
+        box('Gantry slot lip',(0,y,-.688),(1.88,.003,.005),steel,.001)
+    for x in (-.775,.775):
+        for y in (.25,.42):
+            screw(x,y,-.745,True)
+    for x in (-.762,-.118):
+        screw(x,.877,-.732,True,.005)
+    for x in (.302,.618):
+        for y in (.547,.753):
+            screw(x,y,-.732,True,.004)
+    # A raised index on each molded stock bin, with a machined top rim.
+    for i,x in enumerate((-.63,-.32,.32,.63)):
+        for side in (-1,1):
+            box('Return lip',(x+side*.123,.342,-.575),(.015,.008,.224),teal,.003)
+            box('Label rail',(x,.248+side*.014,-.459),(.18,.003,.004),black,.001)
+            for z in (-.635,-.515):
+                box('Mould rib',(x+side*.126,.286,z),(.004,.098,.006),teal,.001)
+        for n in range(i+1):
+            box('Index',(x+.049+.008*n,.248,-.457),(.004,.015,.001),dark,0)
+        if i%2 == 0:
+            for j in range(3):
+                screw(x-.063+j*.06,.2825,-.575,r=.009)
+    # Centre identification strip and a fine metric scale along the near edge.
+    box('Asset plate',(0,.228,-.436),(.208,.028,.002),black,.0008)
+    label('Asset code','LAB  /  01     +     ARMATURE',(-.089,.223,-.4345),.013,ivory)
+    for i in range(101):
+        h = .016 if i%10 == 0 else .010 if i%5 == 0 else .005
+        box('10 mm rule',(-.60+.01*i,.00084,.316-h/2),
+            (.0014 if i%10 == 0 else .0007,.00024,h),ivory,0)
+    # Fixed markings only, independent of the active robot, goal and task.
+    label('ESD standard','STATIC CONTROL   /   10 mm',(-.259,.001,.285),.011,ivory,True)
+    box('Plate',(-.835,.0835,.447),(.064,.001,.025),black,.0003)
+    label('Station number','LAB   01',(-.859,.0842,.451),.013,ivory,True)
+    for i in range(4):
+        box('Vent slot',(-.858+i*.013,.045,.5055),(.005,.027,.001),black,.0004)
+    export_scene(bpy.context.scene,'precision-lab.json.gz.b64')
+
+if '--precision-only' in sys.argv:
+    precision_layer()
+    sys.exit(0)
 
 # Work surface matches the original physical table: top at y=0, 2.8 x 1.85 m.
 box('Laminated worktop',(0,-.065,0),(2.8,.13,1.85),bench,.012)
@@ -129,20 +254,4 @@ scene.world.color=(.22,.25,.28)
 bpy.ops.object.light_add(type='AREA',location=(1,-2,3));bpy.context.object.data.energy=650;bpy.context.object.data.shape='DISK';bpy.context.object.data.size=4
 bpy.ops.object.camera_add(location=(2.6,-3.4,2.3));cam=bpy.context.object;direction=Vector((0,0,.2))-cam.location;cam.rotation_euler=direction.to_track_quat('-Z','Y').to_euler();cam.data.lens=45;scene.camera=cam
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'kitting-cell.blend'))
-# Bake evaluated bevels/normals and combine by material: no Blender runtime dependency.
-groups={};depsgraph=bpy.context.evaluated_depsgraph_get()
-for obj in scene.objects:
- if obj.type!='MESH':continue
- evaluated=obj.evaluated_get(depsgraph);mesh=evaluated.to_mesh();mesh.calc_loop_triangles()
- name=obj.data.materials[0].name;g=groups.setdefault(name,{'positions':[],'normals':[]})
- normal_matrix=obj.matrix_world.to_3x3().inverted().transposed()
- for tri in mesh.loop_triangles:
-  for li in tri.loops:
-   loop=mesh.loops[li];v=obj.matrix_world@mesh.vertices[loop.vertex_index].co;n=(normal_matrix@mesh.corner_normals[li].vector).normalized()
-   g['positions'].extend(round(q,6) for q in (v.x,v.z,-v.y));g['normals'].extend(round(q,5) for q in (n.x,n.z,-n.y))
- evaluated.to_mesh_clear()
-for name,g in groups.items():
- bs=materials[name].node_tree.nodes.get('Principled BSDF');g['color']=list(bs.inputs['Base Color'].default_value)[:3];g['metalness']=bs.inputs['Metallic'].default_value;g['roughness']=bs.inputs['Roughness'].default_value
-payload={'schema':'armature-static-scene-v1','generator':'Blender '+bpy.app.version_string,'units':'metres','up':'Y','physics':'visual-only; existing flat table collider remains','groups':groups}
-raw=json.dumps(payload,separators=(',',':')).encode();encoded=base64.b64encode(gzip.compress(raw,mtime=0)).decode();(OUT/'kitting-cell.json.gz.b64').write_text(encoded)
-print('Exported',sum(len(g['positions'])//9 for g in groups.values()),'triangles;',len(groups),'material batches;',len(encoded),'base64 bytes')
+export_scene(scene,'kitting-cell.json.gz.b64')

@@ -1,3 +1,16 @@
+import { syncPadMeshes } from "./robots/finger-pads.js";
+import boltExample from "../examples/fasten-bolt.json";
+import screwExample from "../examples/fasten-screw.json";
+import { installHardware, syncHardware } from "./scenes/driver-visual.js";
+import { installFastenerLab } from "./scenes/fastener-lab.js";
+import { policyView } from "./authoring/policy-view.js";
+import { evaluateProject } from "./authoring/evaluator.js";
+import { authoring } from "./authoring/contract.js";
+import { createStateView } from "./simulation/state-view.js";
+import { initializeSidebar, syncContacts } from "./ui/sidebar.js";
+import { createSimulation } from "./simulation/backend.js";
+import { CONTROL_HZ, CONTROL_DT } from "./simulation/runtime.js";
+import { createStudioDisplay } from "./scenes/studio-display.js";
 import { createWorkspaceComfort } from "./ui/workspace-comfort.js";
 import { createStudioFeedback, notifyStudio } from "./ui/studio-feedback.js";
 import { createRobotBookmarks } from "./ui/bookmarks.js";
@@ -12,6 +25,7 @@ import {
   OBJECT_TYPES,
   getObjectSpec,
 } from "./simulation/objects.js";
+import { createIndustrialBench } from "./scenes/industrial.js";
 import { createKittingCell } from "./scenes/kitting-cell.js";
 import { syncStudioControls, initializeStudioTabs } from "./ui/studio-tabs.js";
 import { enabledCameras, createCameraRig } from "./sensors/cameras.js";
@@ -123,7 +137,8 @@ var floorMaterial = material("#303b42", 0.25, 0.6),
 addBox(30, 0.15, 30, floorMaterial, 0, -1.05, 0);
 var legacyWorkbench = new T.Group();
 scene.add(legacyWorkbench);
-var kittingCell = null;
+var kittingCell = null,
+  industrialBench = null;
 (addBox(2.8, 0.13, 1.85, benchMaterial, 0, -0.065, 0, legacyWorkbench),
   addBox(2.86, 0.05, 1.9, H2, 0, -0.15, 0, legacyWorkbench));
 for (let u of [-1.2, 1.2])
@@ -138,7 +153,7 @@ var backgroundGroup = new T.Group();
 scene.add(backgroundGroup);
 var robotDatasets = new Map(),
   downloadedFrameCounts = new Map(),
-  environment = new RobotEnvironment(T);
+  environment = createSimulation(T);
 scene.add(environment.root);
 var geometryCache = {};
 attachRobotVisuals(T, environment, geometryCache);
@@ -187,6 +202,7 @@ var ghostOverlay = new T.Mesh(
 var trialLab = null,
   lightingLab = null;
 function rebuildTaskVisuals() {
+  syncPadMeshes(T, environment);
   (taskGroup.traverse((a) => {
     a.isMesh && (a.geometry?.dispose(), a.material?.dispose());
   }),
@@ -196,6 +212,7 @@ function rebuildTaskVisuals() {
     (fixtureVisuals = []));
   for (let { entity: a, body: l } of environment.composerFixtures || []) {
     let v = createObjectVisual(T, environment.composerSpec(a), a.color);
+    installHardware(T, v, environment.composerSpec(a));
     (v.position.copy(l.position),
       v.quaternion.copy(l.quaternion),
       v.scale.setScalar(a.scale),
@@ -290,6 +307,9 @@ function rebuildTaskVisuals() {
   rebuildMemoryVisuals();
 }
 function syncObjectVisuals() {
+  syncHardware(fixtureVisuals, environment, [
+    ...(environment.taskRunner?.drives?.values() ?? []),
+  ]);
   environment.objects.forEach((u, a) => {
     let l = objectVisuals[a];
     l && (l.position.copy(u.position), l.quaternion.copy(u.quaternion));
@@ -297,25 +317,45 @@ function syncObjectVisuals() {
 }
 function applySceneTheme() {
   let u = element("scene").value === "kitting";
+  const industrial = element("scene").value === "industrial";
+  if (industrial && !industrialBench) {
+    industrialBench = createIndustrialBench(T);
+    industrialBench.visible = false;
+    scene.add(industrialBench);
+  }
+  if (
+    industrial &&
+    (!industrialBench.visible ||
+      industrialBench.userData.framedRobot !== environment.model.id)
+  ) {
+    cameraDistance = 2.06;
+    cameraAzimuth = 1.19;
+    cameraInclination = 0.96;
+    cameraTarget.set(0.195, 0.145, 0);
+    industrialBench.userData.framedRobot = environment.model.id;
+    updateViewCamera();
+  }
+  if (industrialBench) industrialBench.visible = industrial;
+  element("industrialNote").hidden = !industrial;
   (u &&
     !kittingCell &&
     ((kittingCell = createKittingCell(T)), scene.add(kittingCell)),
     u &&
       (!kittingCell.visible ||
         kittingCell.userData.framedRobot !== environment.model.id) &&
-      ((cameraDistance = 2.8),
-      (cameraAzimuth = 1.1),
+      ((cameraDistance = 2.32),
+      (cameraAzimuth = 1.22),
       (cameraInclination = 1.07),
-      cameraTarget.set(-0.04, 0.35, -0.08),
+      cameraTarget.set(-0.065, 0.245, -0.06),
       (kittingCell.userData.framedRobot = environment.model.id),
       updateViewCamera()),
     kittingCell && (kittingCell.visible = u),
-    (legacyWorkbench.visible = !u),
+    (legacyWorkbench.visible = !u && !industrial),
     (renderer.toneMappingExposure = captureRenderer.toneMappingExposure =
-      u ? 0.88 : 1.12),
-    (keyLight.shadow.normalBias = u ? 0.002 : 0.018),
-    (keyLight.shadow.bias = u ? -3e-5 : -25e-5));
-  let a = u ? 1.6 : 4;
+      industrial ? 1 : u ? 0.88 : 1.12),
+    (keyLight.shadow.normalBias = u || industrial ? 0.002 : 0.018),
+    (keyLight.shadow.bias = u || industrial ? -3e-5 : -25e-5));
+  let a = u || industrial ? 1.6 : 4;
   (Object.assign(keyLight.shadow.camera, {
     left: -a,
     right: a,
@@ -325,6 +365,7 @@ function applySceneTheme() {
     keyLight.shadow.camera.updateProjectionMatrix(),
     (element("cellNote").hidden = !u));
   let l = {
+      industrial: ["#192430", "#485766", "#202e38", 0xfff5eb],
       kitting: ["#253338", "#71818a", "#303b42", 16773599],
       lab: ["#273842", "#71818a", "#303b42", 16773599],
       factory: ["#343b3d", "#646e72", "#323638", 16768942],
@@ -364,6 +405,7 @@ function applySceneTheme() {
 }
 function readSceneConfig() {
   return {
+    contactModel: document.getElementById("contactModel")?.value || "legacy",
     physicsMode: document.getElementById("physicsMode")?.value || "kinematic",
     effortScale: Number(document.getElementById("effortScale")?.value || 1),
     robotId: element("robot").value,
@@ -397,7 +439,7 @@ function switchRobot(u) {
     environment.root.traverse((a) => {
       a.isMesh && a.material.dispose();
     }),
-    (environment = new RobotEnvironment(T, u)),
+    (environment = createSimulation(T, u)),
     attachRobotVisuals(T, environment, geometryCache),
     scene.add(environment.root),
     (element("robot").value = u),
@@ -417,7 +459,9 @@ function switchRobot(u) {
     (element("datasetTitle").textContent =
       "Dataset capture \xB7 " + environment.model.label));
 }
+var stateView;
 function resetScene(u) {
+  stateView?.stop();
   bookmarkTarget = null;
   memoryLab?.stop("Scene reset");
   memoryLab?.hide();
@@ -439,6 +483,8 @@ function resetScene(u) {
     ...u,
   };
   return (
+    a.physicsMode === "dynamic" && (a.contactModel = "legacy"),
+    (element("contactModel").value = a.contactModel || "legacy"),
     (document.getElementById("physicsMode").value =
       a.physicsMode || "kinematic"),
     (document.getElementById("effortScale").value = String(a.effortScale ?? 1)),
@@ -451,7 +497,7 @@ function resetScene(u) {
       (element("scene").value = "kitting")),
     switchRobot(a.robotId),
     environment.reset(a),
-    cameraRig?.beginEpisode(u?.cameras),
+    cameraRig?.beginEpisode(a.cameras),
     (overheadCamera.position.y = environment.model.id === "so101" ? 0.6 : 1.3),
     overheadCamera.lookAt(0.02, 0, 0),
     (expertPlan = environment.expertPlan()),
@@ -476,6 +522,7 @@ function resetScene(u) {
     (element("progress").style.width = "0%"),
     (element("batch").disabled = environment.config.task === "memory"),
     syncStudioControls(),
+    syncContacts(),
     memoryLab?.refresh(),
     syncControlSummary(),
     bookmarks?.refresh(),
@@ -487,7 +534,7 @@ function resetScene(u) {
 function expertAction() {
   let u = expertPlan[planIndex];
   if (!u) return environment.q.slice();
-  let a = Math.round(u.seconds * 30),
+  let a = Math.round(u.seconds * CONTROL_HZ),
     l = Math.min((planStep + 1) / a, 1),
     v = l * l * (3 - 2 * l),
     m = u.from.map((w, z) => w + (u.p[z] - w) * v),
@@ -553,6 +600,10 @@ function stepAndRecord(u) {
     v = environment.observe(),
     m = environment.dynamics?.poses(),
     x = recordingEpisode?.rgb ? captureCameras(!0) : {},
+    driveFrame =
+      recordingEpisode && environment.taskRunner?.drives
+        ? environment.frame().fastening
+        : null,
     w = environment.step(u);
   return (
     recordingEpisode &&
@@ -562,6 +613,7 @@ function stepAndRecord(u) {
         _controller: controlMode === "expert" ? "scripted-IK-v1" : controlMode,
         _operator: l,
         _simulationStep: a,
+        ...(driveFrame ? { _fastening: driveFrame } : {}),
         _authoredTask: w.info.authoredTask && {
           ...w.info.authoredTask,
           results: void 0,
@@ -724,7 +776,7 @@ function advanceControl() {
     let v = expertPlan[planIndex];
     ((element("phase").textContent = v?.name || "Evaluate"),
       v &&
-        ++planStep >= Math.round(v.seconds * 30) &&
+        ++planStep >= Math.round(v.seconds * CONTROL_HZ) &&
         ((planStep = 0), planIndex++));
   }
   let l = controlMode === "expert" && planIndex >= expertPlan.length;
@@ -979,6 +1031,16 @@ function updateReplayStatus(u, a) {
     (element("progress").style.width =
       (m > 1 ? (100 * a) / (m - 1) : 100) + "%"),
     (element("run").textContent = "\u25B6 Reset & run task"));
+  if (u._fastening) {
+    const drives = Object.values(u._fastening);
+    const active = drives.find((d) => d.latched) ?? drives.at(-1);
+    if (active)
+      element("subphase").textContent =
+        (active.latched ? "Tool held" : "Tool docked") +
+        " · " +
+        active.holes.map((h) => h.turns.toFixed(2)).join(" / ") +
+        " rev";
+  }
   let x = element("dynamicsStatus");
   x &&
     (x.textContent =
@@ -1011,6 +1073,11 @@ function showReplayFrame(u) {
           a["observation.object_orientations"],
           l * 4,
         ));
+    syncHardware(
+      fixtureVisuals,
+      environment,
+      Object.values(a._fastening ?? {}),
+    );
     (cameraRig?.showRecorded(a),
       updateReplayStatus(a, u),
       (element("phase").textContent = "Recorded replay \xB7 frame " + u),
@@ -1116,6 +1183,7 @@ function applyPrompt() {
     ["robot", /ur5e/, "ur5e"],
     ["robot", /xarm[ -]?6/, "xarm6"],
     ["scene", /kitting cell|blender/, "kitting"],
+    ["scene", /industrial|mounting grid/, "industrial"],
     ["scene", /factory|warehouse/, "factory"],
     ["scene", /kitchen|food/, "kitchen"],
     ["scene", /mars|martian/, "mars"],
@@ -1218,7 +1286,7 @@ function updateViewCamera() {
       element("cinema").classList.toggle("active", cinemaMode));
   }),
   (element("snapshot").onclick = () => {
-    (renderer.render(scene, viewCamera),
+    (renderWorkspace(viewCamera),
       renderer.domElement.toBlob(
         (u) =>
           u &&
@@ -1337,7 +1405,7 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
     l = [0.08, 0.08, 0.08],
     v = [0.08, 0.08, 0.08],
     m = { score: -1 / 0, gains: l },
-    x = new RobotEnvironment(T);
+    x = createSimulation(T);
   try {
     for (let z = 0; z < 4; z++) {
       let j = [];
@@ -1441,6 +1509,10 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
       "text/plain",
     )),
   (window.armature = {
+    authoring,
+    evaluateProject,
+    createPolicyView: (canvas, project) =>
+      policyView(T, geometryCache, canvas, project),
     version: "0.1.0",
     robots: Object.keys(ROBOT_MODELS),
     get spec() {
@@ -1453,9 +1525,10 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
           ...environment.arm.map((u) => u.limit),
           environment.model.jawLimit,
         ],
-        fps: 30,
+        fps: CONTROL_HZ,
         physicsHz: environment.info().physicsHz,
         physicsMode: environment.info().physicsMode,
+        contactModel: environment.info().contactModel,
         modelSource: environment.model.asset.source,
       };
     },
@@ -1507,6 +1580,8 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
       return (cameraRig?.refresh(), v);
     },
     step(u) {
+      if (stateView?.active)
+        throw Error("Reset before stepping the local simulator.");
       if (memoryLab?.active)
         throw Error(
           "Use armature.memory.step() and choose() while a memory trial is active.",
@@ -1523,12 +1598,19 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
         a
       );
     },
+    get capabilities() {
+      return environment.capabilities;
+    },
+    frame: () => environment.frame(),
     info: () => environment.info(),
     observe: () => environment.observe(),
     finishRecording: () => finishRecording(!1, "External recording stopped"),
     download: () => element("download").onclick(),
     render: () => {
-      (syncObjectVisuals(), renderer.render(scene, viewCamera));
+      if (stateView?.active)
+        return stateView.render(renderer, renderWorkspace, viewCamera);
+      syncObjectVisuals();
+      renderWorkspace(viewCamera);
     },
     ik: (u) => {
       if (!Array.isArray(u) || u.length !== 3 || !u.every(Number.isFinite))
@@ -1552,7 +1634,7 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
       T: T,
       getRobotId: () => environment.model.id,
       makeRobot: (u) => {
-        let a = new RobotEnvironment(T, u);
+        let a = createSimulation(T, u);
         return (attachRobotVisuals(T, a, geometryCache), a);
       },
       onPause: () => {
@@ -1715,6 +1797,20 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
         return cameraRig.config;
       },
       snapshot: () => cameraRig.snapshot(),
+      captureRGB(id) {
+        if (
+          !cameraRig.config.cameras.some(
+            (camera) => camera.id === id && camera.enabled,
+          )
+        )
+          throw Error("Enable the requested camera first.");
+        captureCameras();
+        return {
+          tick: environment.steps,
+          camera: id,
+          image: element(id + "Feed").toDataURL("image/png"),
+        };
+      },
       captureSynthetic: () => cameraRig.captureSynthetic(),
       setConfig: (u) => cameraRig.setConfig(u),
       select: (u) => cameraRig.select(u),
@@ -1896,15 +1992,87 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
     (window.armature.builder = builder)),
   resetScene(),
   globalThis.ARMATURE_TEST || element("tab-scene").click());
+if (!globalThis.ARMATURE_TEST) {
+  let hidden, savedView;
+  stateView = createStateView(
+    T,
+    scene,
+    geometryCache,
+    (robot) => {
+      hidden = [environment.root, taskGroup, pathOverlay, ghostOverlay].map(
+        (node) => [node, node.visible],
+      );
+      for (const [node] of hidden) node.visible = false;
+      savedView = [
+        cameraDistance,
+        cameraInclination,
+        cameraAzimuth,
+        cameraTarget.clone(),
+      ];
+      const small = robot === "so101";
+      cameraDistance = small ? 0.82 : 1.8;
+      cameraInclination = 1.08;
+      cameraAzimuth = 1.16;
+      cameraTarget.set(small ? -0.055 : -0.075, small ? 0.105 : 0.21, 0);
+      updateViewCamera();
+    },
+    () => {
+      for (const [node, visible] of hidden) node.visible = visible;
+      [cameraDistance, cameraInclination, cameraAzimuth] = savedView;
+      cameraTarget.copy(savedView[3]);
+      updateViewCamera();
+    },
+  );
+  window.armature.spectator = {
+    show(frame, start = false) {
+      if (running || training || recordingEpisode || replay)
+        throw Error("Stop playback before watching a remote scene.");
+      stateView.show(frame, start);
+    },
+    camera: stateView.select,
+    inspectOverlays: stateView.inspectOverlays,
+    previews: (canvases) => stateView.previews(captureRenderer, canvases),
+    focus(point, distance) {
+      if (!stateView.active) return;
+      cameraTarget.fromArray(point);
+      cameraDistance = distance;
+      updateViewCamera();
+    },
+    inspect: stateView.inspect,
+    stop: stateView.stop,
+  };
+}
+function renderWorkspace(camera) {
+  if (!builder || stateView?.active) return drawWorkspace(camera);
+  return builder.drawReview((proposal) => drawWorkspace(camera, proposal));
+}
+const drawWorkspace = globalThis.ARMATURE_TEST
+  ? (camera) => renderer.render(scene, camera)
+  : createStudioDisplay({
+      T,
+      renderer,
+      scene,
+      keyLight,
+      floorGrid,
+      floorMaterial,
+      generator: environmentGenerator,
+      isReplay: () => !!replay || stateView.active,
+      getObjects: () => stateView.objects ?? objectVisuals,
+      getRobot: () => stateView.robot ?? environment,
+      getCell: () => (industrialBench?.visible ? industrialBench : kittingCell),
+    });
 var previousFrameTime = performance.now(),
   previousCaptureTime = 0;
 function animate(u) {
   studioFeedback?.refresh();
   requestAnimationFrame(animate);
+  if (stateView?.active) {
+    previousFrameTime = u;
+    return stateView.render(renderer, renderWorkspace, viewCamera);
+  }
   let a = Math.min(0.1, (u - previousFrameTime) / 1e3);
   if (
     (demonstrations?.update(a),
-    builder?.update(a),
     (previousFrameTime = u),
     stressReplayPlaying && replay)
   ) {
@@ -1916,9 +2084,10 @@ function animate(u) {
     stepAccumulator +=
       a * (controlMode === "teleop" ? 1 : Number(element("speed").value));
     let l = 8;
-    for (; stepAccumulator >= 1 / 30 && running && l-- > 0;)
-      (advanceControl(), (stepAccumulator -= 1 / 30));
+    for (; stepAccumulator >= CONTROL_DT && running && l-- > 0;)
+      (advanceControl(), (stepAccumulator -= CONTROL_DT));
   }
+  builder?.update(a);
   (cinemaMode && ((cameraAzimuth += a * 0.08), updateViewCamera()),
     (ghostOverlay.visible =
       element("ghost").checked && !replay && !memoryLab?.frame()?.coversClosed),
@@ -1930,7 +2099,7 @@ function animate(u) {
       (captureCameras(!1), (previousCaptureTime = u)),
     lightingLab?.update(),
     workspaceComfort?.refreshPreview(),
-    renderer.render(scene, viewCamera));
+    renderWorkspace(viewCamera));
 }
 requestAnimationFrame(animate);
 export { showRecorder };
@@ -1998,7 +2167,7 @@ globalThis.ARMATURE_TEST ||
       let t =
           (n.task === "sequence" ? 1500 : 500) +
           (n.task === "revision" ? 180 : 90) +
-          Math.round(n.delay * 30) * (n.task === "sequence" ? 2 : 1),
+          Math.round(n.delay * CONTROL_HZ) * (n.task === "sequence" ? 2 : 1),
         r = e.reduce((v, s) => v + s.frames.length, 0);
       if (n.record && r + t > (element("rgb").checked ? 3e3 : 12e3))
         throw Error(
@@ -2083,7 +2252,7 @@ globalThis.ARMATURE_TEST ||
       let n = stepAndRecord(expertAction()),
         e = expertPlan[planIndex];
       e &&
-        ++planStep >= Math.round(e.seconds * 30) &&
+        ++planStep >= Math.round(e.seconds * CONTROL_HZ) &&
         (planIndex++, (planStep = 0));
       let t = environment.objects[activeMemoryObject],
         r = Math.hypot(
@@ -2250,4 +2419,30 @@ if (!globalThis.ARMATURE_TEST) {
   studioFeedback.refresh();
 }
 
-if (!globalThis.ARMATURE_TEST) workspaceComfort = createWorkspaceComfort();
+if (!globalThis.ARMATURE_TEST) {
+  workspaceComfort = createWorkspaceComfort();
+  initializeSidebar();
+}
+
+if (!globalThis.ARMATURE_TEST) {
+  installFastenerLab(T);
+  element("openDrive").onclick = async () => {
+    const button = element("openDrive");
+    button.disabled = true;
+    try {
+      await builder.loadProject(
+        element("driveExample").value === "bolt" ? boltExample : screwExample,
+      );
+      builder.setMode("task");
+      const view = element("workspaceView");
+      view.value = "fixture";
+      view.onchange();
+      element("driveNote").textContent =
+        "Opens a new draft. Use Undo to restore your project.";
+    } catch (error) {
+      element("driveNote").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}

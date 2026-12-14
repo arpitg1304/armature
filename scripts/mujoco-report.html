@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MuJoCo parity · Armature</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --lime: #c3ef74;
+      --blue: #78ccff;
+      --line: #344653;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      padding: 32px 24px 60px;
+      max-width: 1120px;
+      background: #10181f;
+      color: #ecf4fa;
+      font: 15px/1.55 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    header,
+    .line,
+    nav {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      letter-spacing: 2px;
+      font-size: 13px;
+    }
+    em,
+    strong,
+    output {
+      color: var(--lime);
+      font-style: normal;
+    }
+    h1 {
+      font-size: clamp(25px, 4vw, 38px);
+      margin: 26px 0 0;
+      letter-spacing: -1px;
+    }
+    p {
+      color: #acbfcd;
+      margin: 6px 0 20px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    section,
+    nav button {
+      background: #19252f;
+      border-radius: 12px;
+      padding: 18px 22px;
+      border: 1px solid var(--line);
+    }
+    nav button {
+      flex: 1;
+      text-align: left;
+      min-width: 160px;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button small {
+      display: block;
+      color: #b8cbda;
+      margin-top: 8px;
+      font-weight: 400;
+    }
+    button[aria-pressed="true"] {
+      border-color: var(--lime);
+      background: #25352f;
+    }
+    button:hover {
+      background: #2e4353;
+    }
+    section {
+      margin-top: 18px;
+    }
+    select {
+      background: #10181f;
+      border: 1px solid #506675;
+      border-radius: 6px;
+      padding: 8px;
+      color: white;
+      font-size: 14px;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      margin-top: 18px;
+      cursor: crosshair;
+      background: #111c24;
+      border-radius: 6px;
+    }
+    input {
+      width: 100%;
+      accent-color: var(--lime);
+      margin: 10px 0;
+    }
+    #phase {
+      font-weight: 650;
+    }
+    #values {
+      font-size: 14px;
+    }
+    #values span {
+      color: var(--blue);
+      margin-right: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      margin-top: 10px;
+    }
+    td,
+    th {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+      text-align: right;
+    }
+    th {
+      font-weight: 500;
+      color: #adc0cf;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    footer,
+    details {
+      color: #9fb5c6;
+      font-size: 13px;
+      margin-top: 16px;
+      overflow-wrap: anywhere;
+    }
+    summary {
+      cursor: pointer;
+    }
+    .bad {
+      color: #ff997e;
+    }
+    @media (max-width: 760px) {
+      .grid {
+        display: block;
+      }
+      body {
+        padding: 15px;
+      }
+      section,
+      nav button {
+        padding: 12px;
+      }
+      nav button {
+        min-width: 125px;
+      }
+      svg {
+        min-height: 130px;
+      }
+    }
+  </style>
+  <header>
+    <b>ARMATURE <em>/</em> VALIDATION</b><strong id="result"></strong>
+  </header>
+  <h1>Native and browser MuJoCo</h1>
+  <p id="intro"></p>
+  <nav id="runs" aria-label="Recorded trials"></nav>
+  <section>
+    <div class="line">
+      <h2>Motion and contact</h2>
+      <select id="signal" aria-label="Plotted quantity">
+        <option>Block height · mm</option>
+        <option>Normal load on block · N</option>
+        <option>Tool height · mm</option>
+        <option>Contact count</option>
+      </select>
+    </div>
+    <svg
+      id="plot"
+      viewBox="0 0 960 196"
+      role="img"
+      aria-label="Native and browser traces by simulation tick"
+    ></svg>
+    <input
+      id="scrub"
+      type="range"
+      min="0"
+      value="0"
+      aria-label="Simulation tick"
+    />
+    <div class="line">
+      <span id="phase"></span>
+      <div id="values">
+        <span id="native"></span><output id="browser"></output>
+      </div>
+    </div>
+  </section>
+  <div class="grid">
+    <section>
+      <h2>Transfer results</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>Native</th>
+            <th>Browser</th>
+          </tr>
+        </thead>
+        <tbody id="motion"></tbody>
+      </table>
+      <footer>
+        Throughput includes stepping and reading state. Rendering, scene loading
+        and planning are excluded.
+      </footer>
+    </section>
+    <section>
+      <h2>Peak differences</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Signal</th>
+            <th>Measured</th>
+            <th>Limit</th>
+          </tr>
+        </thead>
+        <tbody id="diff"></tbody>
+      </table>
+    </section>
+  </div>
+  <details>
+    <summary>Environment and SHA-256 hashes</summary>
+    <p id="host"></p>
+    <div id="model"></div>
+    <div id="actions"></div>
+  </details>
+  <footer>
+    Each pair uses the same compiled scene, initial state and joint targets.
+    Agreement here describes these simulated transfers only. Real-world accuracy
+    remains unverified.
+  </footer>
+  <script>
+    const data = ARMATURE_PARITY_DATA;
+    const el = (id) => document.getElementById(id),
+      runs = data.runs;
+    let current;
+    const names = (run) =>
+      (run.id.startsWith("panda") ? "Panda" : "SO-101") +
+      " · " +
+      run.massKg * 1000 +
+      " g";
+    const pass = runs.filter((r) => r.pass).length;
+    el("result").textContent = pass + " / " + runs.length + " PASSED";
+    el("result").classList.toggle("bad", pass !== runs.length);
+    el("intro").textContent =
+      "MuJoCo " +
+      runs[0].version +
+      " · " +
+      runs.reduce((n, r) => n + r.ticks, 0) +
+      " control ticks · " +
+      runs[0].controlHz +
+      " Hz control · " +
+      runs[0].controlHz * runs[0].substeps +
+      " Hz physics";
+    el("host").textContent =
+      data.cpu +
+      " · " +
+      data.platform +
+      " " +
+      data.arch +
+      " · Chrome " +
+      data.browser;
+    const scrub = el("scrub");
+    function sample(d) {
+      return [
+        1000 * d.position[1],
+        Object.entries(d.pairs)
+          .filter(([id]) => id.split("/").includes("object_0"))
+          .reduce((sum, [, v]) => sum + v, 0),
+        1000 * d.tcp[1],
+        d.ncon,
+      ][el("signal").selectedIndex];
+    }
+    function position(i) {
+      return 58 + (890 * i) / (current.trace.length - 1);
+    }
+    function cursor() {
+      const i = +scrub.value,
+        t = current.trace[i];
+      el("line").setAttribute("transform", "translate(" + position(i) + " 0)");
+      el("phase").textContent =
+        t.phase[0].toUpperCase() +
+        t.phase.slice(1) +
+        " · " +
+        t.native.stamp.toFixed(2) +
+        " s · tick " +
+        t.native.step;
+      for (const id of ["native", "browser"])
+        el(id).textContent =
+          (id === "native" ? "Native  " : "Browser  ") +
+          sample(t[id]).toFixed(3);
+    }
+    function draw() {
+      const rows = current.trace;
+      const max =
+        Math.max(
+          1,
+          ...rows.flatMap((t) => [sample(t.browser), sample(t.native)]),
+        ) * 1.05;
+      let svg = "";
+      for (let i = 0; i <= 4; i++) {
+        const y = 170 - i * 38;
+        svg +=
+          '<path d="M58 ' +
+          y +
+          'H948" stroke="#2e424f"/><text x="48" y="' +
+          (y + 4) +
+          '" text-anchor="end" font-size="12" fill="#afc1cc">' +
+          ((max * i) / 4).toFixed(1) +
+          "</text>";
+      }
+      for (const [i, t] of rows.entries())
+        if (!i || rows[i - 1].phase !== t.phase) {
+          const x = position(i);
+          svg +=
+            '<path d="M' +
+            x +
+            ' 12V170" stroke="#3c505e" stroke-dasharray="3 4"/><text x="' +
+            (x + 3) +
+            '" y="188" fill="#c1d1db" font-size="12">' +
+            t.phase +
+            "</text>";
+        }
+      for (const id of ["native", "browser"]) {
+        const points = rows
+          .map(
+            (t, i) => position(i) + "," + (170 - (sample(t[id]) / max) * 152),
+          )
+          .join(" ");
+        svg +=
+          '<polyline points="' +
+          points +
+          '" fill="none" stroke="' +
+          (id === "native" ? "#78ccff" : "#c3ef74") +
+          '" stroke-width="' +
+          (id === "native" ? 4 : 2) +
+          '" stroke-dasharray="' +
+          (id === "native" ? "none" : "6 5") +
+          '"/>';
+      }
+      el("plot").innerHTML =
+        svg +
+        '<path id="line" d="M0 8V171" stroke="white" stroke-width="1.6"/>';
+      cursor();
+    }
+    scrub.oninput = cursor;
+    el("signal").onchange = draw;
+    el("plot").onclick = (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+        el("plot").getScreenCTM().inverse(),
+      );
+      scrub.value = Math.round(((p.x - 58) / 890) * (current.trace.length - 1));
+      cursor();
+    };
+    function row(id, title, a, b, bad = false) {
+      const r = el(id).insertRow();
+      for (const value of [title, a, b]) r.insertCell().textContent = value;
+      if (bad) r.className = "bad";
+    }
+    function select(run) {
+      current = run;
+      [...el("runs").children].forEach((b, i) =>
+        b.setAttribute("aria-pressed", String(runs[i] === run)),
+      );
+      scrub.max = run.trace.length - 1;
+      scrub.value = Math.max(
+        0,
+        run.trace.findIndex((t) => t.phase === "carry"),
+      );
+      draw();
+      el("motion").replaceChildren();
+      el("diff").replaceChildren();
+      for (const [k, title] of Object.entries({
+        liftM: "Lift · mm",
+        transportM: "Travel · mm",
+        goalErrorM: "Goal error · mm",
+        ticksPerSecond: "Ticks / s",
+      }))
+        row(
+          "motion",
+          title,
+          ...[run.native, run.browser].map((s) =>
+            k === "ticksPerSecond"
+              ? Math.round(s[k])
+              : (1000 * s[k]).toFixed(2),
+          ),
+        );
+      const fmt = (x) =>
+        x === 0 ? "0" : x < 0.0001 ? x.toExponential(2) : String(x);
+      for (const [k, title] of Object.entries({
+        objectM: "Block · m",
+        jointRad: "Joint · rad",
+        torqueNm: "Torque · N·m",
+        normalN: "Load · N",
+        contacts: "Contact count",
+      }))
+        row(
+          "diff",
+          title,
+          fmt(run.peaks[k].value),
+          fmt(data.limits[k]),
+          run.peaks[k].value > data.limits[k],
+        );
+      el("model").textContent = "Model · " + run.modelHash;
+      el("actions").textContent = "Actions · " + run.actionHash;
+    }
+    for (const run of runs) {
+      const b = document.createElement("button");
+      b.textContent = names(run);
+      const small = document.createElement("small");
+      small.textContent =
+        (run.pass ? "Passed" : "Failed") + " · " + run.ticks + " ticks";
+      b.append(small);
+      b.onclick = () => select(run);
+      el("runs").append(b);
+    }
+    select(runs[0]);
+  </script>
+</html>

@@ -1,0 +1,366 @@
+{
+  "format": "armature-project",
+  "version": 1,
+  "name": "Diagonal bolt fastening",
+  "robotId": "panda",
+  "sceneTheme": "industrial",
+  "physicsMode": "kinematic",
+  "seed": 42,
+  "entities": [
+    {
+      "name": "M10 powered driver dock",
+      "role": "fixture",
+      "type": "lib_driver_bolt",
+      "dimensions": [
+        0.084,
+        0.018,
+        0.084
+      ],
+      "position": [
+        -0.04,
+        0.009,
+        0.17
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.85,
+      "friction": 0.55,
+      "scale": 1,
+      "color": "#3c5064",
+      "id": "driver"
+    },
+    {
+      "name": "Captive M10 bolt plate",
+      "role": "fixture",
+      "type": "lib_plate_bolt",
+      "dimensions": [
+        0.204,
+        0.026,
+        0.156
+      ],
+      "position": [
+        0.095,
+        0.013,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.85,
+      "friction": 0.55,
+      "scale": 1,
+      "color": "#e1e9e4",
+      "id": "plate"
+    },
+    {
+      "name": "Pocket tray · 4 × 3",
+      "role": "fixture",
+      "type": "lib_tray_array",
+      "dimensions": [
+        0.16799999999999998,
+        0.016,
+        0.126
+      ],
+      "position": [
+        0.09,
+        0.008,
+        -0.17
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.85,
+      "friction": 0.55,
+      "scale": 1,
+      "color": "#4b91cd",
+      "id": "tray"
+    },
+    {
+      "name": "Cube · 20 mm",
+      "role": "part",
+      "type": "lib_cube_20",
+      "dimensions": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0.026999999999999996,
+        0.0161,
+        -0.21200000000000002
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.009,
+      "friction": 0.72,
+      "scale": 1,
+      "color": "#e8ae49",
+      "id": "stock-1"
+    },
+    {
+      "name": "Cube · 20 mm",
+      "role": "part",
+      "type": "lib_cube_20",
+      "dimensions": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0.069,
+        0.0161,
+        -0.21200000000000002
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.009,
+      "friction": 0.72,
+      "scale": 1,
+      "color": "#e8ae49",
+      "id": "stock-2"
+    },
+    {
+      "name": "Cube · 20 mm",
+      "role": "part",
+      "type": "lib_cube_20",
+      "dimensions": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0.11099999999999999,
+        0.0161,
+        -0.21200000000000002
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.009,
+      "friction": 0.72,
+      "scale": 1,
+      "color": "#e8ae49",
+      "id": "stock-3"
+    },
+    {
+      "name": "Cube · 20 mm",
+      "role": "part",
+      "type": "lib_cube_20",
+      "dimensions": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0.153,
+        0.0161,
+        -0.21200000000000002
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.009,
+      "friction": 0.72,
+      "scale": 1,
+      "color": "#e8ae49",
+      "id": "stock-4"
+    }
+  ],
+  "task": {
+    "name": "Seat four bolts · 1 → 4 → 2 → 3",
+    "protectDistractors": true,
+    "blocks": [
+      {
+        "id": "tighten",
+        "kind": "fasten",
+        "name": "Fasten plate",
+        "object": "driver",
+        "target": "plate"
+      }
+    ],
+    "stages": [
+      {
+        "id": "tighten-0",
+        "kind": "takeDriver",
+        "name": "Collect powered driver",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-1",
+        "kind": "alignBit",
+        "name": "Align driver · 1",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-2",
+        "kind": "spinBit",
+        "name": "Tighten to seat · 1",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "tighten-1",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-3",
+        "kind": "alignBit",
+        "name": "Align driver · 4",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-4",
+        "kind": "spinBit",
+        "name": "Tighten to seat · 4",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "tighten-3",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-5",
+        "kind": "alignBit",
+        "name": "Align driver · 2",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-6",
+        "kind": "spinBit",
+        "name": "Tighten to seat · 2",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "tighten-5",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-7",
+        "kind": "alignBit",
+        "name": "Align driver · 3",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-8",
+        "kind": "spinBit",
+        "name": "Tighten to seat · 3",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 1,
+        "recovery": "tighten-7",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-9",
+        "kind": "parkDriver",
+        "name": "Return driver",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "tighten"
+      },
+      {
+        "id": "tighten-10",
+        "kind": "retreat",
+        "name": "Withdraw",
+        "object": "driver",
+        "target": "plate",
+        "timeout": 10,
+        "hold": 0.15,
+        "tolerance": 0.018,
+        "height": 0.1,
+        "angle": 180,
+        "retries": 0,
+        "recovery": "",
+        "blockId": "tighten"
+      }
+    ]
+  }
+}
