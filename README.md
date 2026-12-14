@@ -1,14 +1,47 @@
 <h1 align="center">ARMATURE</h1>
 <p align="center"><strong>An agent-native robotics simulator that runs in your browser.</strong><br>
-Describe the task. Review the workcell. Run the robot. Give your agent the evidence to improve the next attempt.</p>
+Give your coding agent a robot and a task. Watch it run, inspect the first failure and test a fix on a copy.</p>
 
 <p align="center">
-  <a href="#work-with-an-agent"><strong>Connect your agent</strong></a> &nbsp;·&nbsp;
-  <a href="https://arpitg1304.github.io/armature/">Open Studio</a> &nbsp;·&nbsp;
+  <a href="https://arpitg1304.github.io/armature/"><strong>Open Studio</strong></a> &nbsp;·&nbsp;
+  <a href="#fix-a-missed-grasp">Fix a missed grasp</a> &nbsp;·&nbsp;
+  <a href="#work-with-an-agent">Connect your agent</a> &nbsp;·&nbsp;
   <a href="docs/examples.md">Example prompts</a> &nbsp;·&nbsp;
   <a href="docs/README.md">Documentation</a> &nbsp;·&nbsp;
   <a href="docs/architecture.md">Architecture</a>
 </p>
+
+![Franka Panda collects a powered driver, tightens four captive M10 bolts diagonally and returns the tool to its dock. Each bolt has its own progress indicator.](docs/media/fastening.gif)
+
+*Four bolts, one driver, eleven stages. Panda picks up the tool, seats each bolt and returns it to the dock. [M10 project](examples/fasten-bolt.json) · 1,306 simulation ticks · 5× playback.*
+
+## Try an industrial workcell
+
+[Open Studio](https://arpitg1304.github.io/armature/) in a WebGL browser. No install or account required.
+
+1. Under **Setup → Presets → Robot & environment**, choose **Industrial workbench**.
+2. Select **4 × M10 bolts**, then **Open task → Run task**. Watch the Panda tighten bolts in the order **1 → 4 → 2 → 3**.
+3. Try [four M6 screws](examples/fasten-screw.json). Each screw takes four turns to close a 4 mm gap. The M10 bolts take six turns to close 9 mm.
+
+The [fastening skill](docs/agent-authoring.md#robot-fastening) counts spindle rotation only while the bit is aligned and the grip is closed. It models an ideal latch and thread. It cannot predict torque, preload or grip reliability on hardware.
+
+## Fix a missed grasp
+
+**The layout passes. The grasp fails at tick 31.** Can you get both fingers onto the cube without moving it or relaxing the contact check?
+
+1. Save [missed-grasp.json](https://raw.githubusercontent.com/arpitg1304/armature/main/examples/missed-grasp.json) to your computer. In [Studio](https://arpitg1304.github.io/armature/), choose **Setup → Composer → Open project** and select the file.
+2. In **Task builder**, choose **Resume** or **Run task**. Watch the first stage and read the failed check.
+3. Expand **Pick & place** if needed. Select **Grasp**, change **Timeout** from **1** to **10** seconds, choose **Apply stage**, then run again. The reference run finishes all six stages in **533 ticks**.
+
+With a [local agent session](#work-with-an-agent), open the original [project](examples/missed-grasp.json) and ask your agent to find the repair.
+
+> Run this project on a copy. Show me the first failed check and tick. Change one parameter, keep the geometry and success checks fixed, and compare both versions on two held-out trials. Show the evidence before I apply anything.
+
+[Walk through preflight and repair](docs/examples.md#try-a-reproducible-failure-first) or [try a tighter packing challenge](#how-small-can-the-tray-be).
+
+## Build a workcell in chat
+
+Use [Codex in Studio or Claude Code in a terminal](#work-with-an-agent). The clips below use [scripted chat replies](docs/validation.md#reproduce-the-agent-workflow) for repeatability. Studio and the Python harness executed the recorded runs. Playback is accelerated.
 
 > Build a Panda cell to sort red and blue cubes into matching zones.
 
@@ -18,17 +51,17 @@ Describe the task. Review the workcell. Run the robot. Give your agent the evide
 
 ## Give the same robot a Python policy
 
+This step requires [local Python setup](docs/agent-authoring.md#run-a-python-policy-in-studio) with Python 3.10+ and a Robotics Agent Harness checkout on macOS or Linux.
+
 > Write a Python policy. Track both cubes, check the grip and slow down before release.
 
 ![A second chat request opens a Python diff. The user accepts the draft and approves a trial. Studio replays both transfers alongside their Python steps and measured result.](docs/media/policy.gif)
 
 The [Robotics Agent Harness](https://github.com/arpitg1304/robotics-agent-skills) ran the revised tracker policy on a copy of the same workcell. Both cubes passed the placement and release checks in **937 ticks**, with **8.2 mm** worst placement error. Select a step in the replay to inspect the corresponding Python line or tracker reading.
 
-*Both clips use [scripted chat responses](docs/validation.md#reproduce-the-agent-workflow) for repeatability. The Studio edits, simulated motion, Python execution and results come from actual runs. Playback is accelerated.*
-
 ## Build locally
 
-Use **Node.js 22+** from the repository root.
+For a standalone copy, choose **Tools → About this simulation → Download standalone HTML** in Studio. To build from source, use **Node.js 22+** from the repository root.
 
 ```sh
 npm ci
@@ -54,20 +87,6 @@ Open the private link printed in your terminal. Try the sorting prompt above, th
 Review **Before → Changes → After**. You decide whether to apply the edit and when to run it. Messages go to the selected provider. Read the [access and approval guide](docs/agent-authoring.md#chat-with-codex-inside-studio) before sharing a project. Export the project before closing the session.
 
 The local companion uses the [Robotics Agent Harness](https://github.com/arpitg1304/robotics-agent-skills) to [run restricted Python](docs/agent-authoring.md#run-a-python-policy-in-studio) on Panda tracker pick-and-place tasks and [compare policies](docs/agent-authoring.md#compare-python-policies) on matched seeds.
-
-## Try an industrial workcell
-
-![Franka Panda collects a powered driver, tightens four captive M10 bolts diagonally and returns the tool to its dock. Each bolt has its own progress indicator.](docs/media/fastening.gif)
-
-*Four bolts, one driver, eleven stages. The [M10 project](examples/fasten-bolt.json) at 5× speed.*
-
-[Open Studio](https://arpitg1304.github.io/armature/) in a WebGL browser or [build this checkout](#build-locally) for the latest examples. To run offline, choose **Tools → About this simulation → Download standalone HTML**. One file includes the simulator, robots, scenes and workers. No account or server required.
-
-1. Under **Setup → Presets → Robot & environment**, choose **Industrial workbench**.
-2. Select **4 × M10 bolts**, then **Open task → Run task**. Watch the Panda tighten bolts in the order **1 → 4 → 2 → 3**.
-3. Try [four M6 screws](examples/fasten-screw.json). Each screw takes four turns to close a 4 mm gap. The M10 bolts take six turns to close 9 mm.
-
-The [fastening skill](docs/agent-authoring.md#robot-fastening) counts spindle rotation only while the bit is aligned and the grip is closed. It models an ideal latch and thread. It cannot predict torque, preload or grip reliability on hardware.
 
 ## How small can the tray be?
 
