@@ -1,3 +1,4 @@
+import { controlStudioFrames } from "./studio-frames.mjs";
 import { mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
@@ -9,6 +10,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1550, height: 940 },
     offline: true,
+    deviceScaleFactor: process.env.CI ? 0.5 : 1,
   });
   const errors = [];
   page.on("pageerror", (e) => {
@@ -16,11 +18,7 @@ try {
     errors.push(e.message);
   });
   await mkdir("reports", { recursive: true });
-  await page.addInitScript(() => {
-    const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (fn) =>
-      fn.name === "animate" ? ((window.paintFrame = fn), 0) : raf(fn);
-  });
+  await controlStudioFrames(page);
   await page.goto(pathToFileURL("dist/robotics-arm-studio.html").href);
   await page.evaluate(
     () => (document.querySelector("#scene").closest("details").open = true),

@@ -1,3 +1,4 @@
+import { controlStudioFrames } from "./studio-frames.mjs";
 import assert from "node:assert/strict";
 import { readFile, mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -9,20 +10,21 @@ const browser = await chromium.launch(
 try {
   const page = await browser.newPage({
     offline: true,
+    deviceScaleFactor: process.env.CI ? 0.5 : 1,
     viewport: { width: 1440, height: 920 },
   });
   const errors = [];
-  page.setDefaultTimeout(8000);
   page.on("pageerror", (error) => {
     errors.push(error.message);
     console.log(error.message);
   });
   await mkdir("reports", { recursive: true });
   const shot = async (name) => {
-    await page.waitForTimeout(320);
+    await page.evaluate(() => paintFrame(performance.now()));
     await page.screenshot({ path: "reports/" + name + ".png" });
   };
   const current = () => page.evaluate(() => armature.builder.project);
+  await controlStudioFrames(page);
   await page.goto(pathToFileURL("dist/robotics-arm-studio.html").href);
   await page.evaluate((p) => armature.builder.loadProject(p), project);
   await page.evaluate(() => armature.builder.setMode("scene"));
