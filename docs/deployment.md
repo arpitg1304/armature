@@ -14,6 +14,13 @@ npm ci
 npm test
 npm run build:pages
 npm run test:pages
+npm run test:bookmarks
+npm run test:ui
+npm run test:comfort
+npm run test:contract
+npm run test:library
+npm run test:industrial
+npm run test:fastening
 ```
 
 The local browser smoke uses installed Chrome. CI installs Playwright Chromium. Only `_site/index.html` is uploaded. Scripts, workers, CSS, robot assets and scenery are embedded; project-path hosting requires no URL rewrites. The page's download link saves the current document as standalone HTML.
