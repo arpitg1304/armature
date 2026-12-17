@@ -735,3 +735,94 @@ body:has(#pilotTimeline:not([hidden]))
 body:has(#pilotTimeline:not([hidden])) #recorderBody {
   display: block;
 }
+#pilot:has(#pilotConsole:not([hidden]))
+  :is(.pilotPad, .pilotSteps, .pilotJawButtons) {
+  display: none;
+}
+#pilotConsoleToggle {
+  font-size: 13px;
+  color: #c1ef79;
+  padding: 4px 8px;
+  min-height: 28px;
+  height: 28px;
+}
+#pilotConsole {
+  margin: 8px 0;
+  padding: 11px;
+  background: #11222c;
+  border: 1px solid #385462;
+  border-radius: 10px;
+}
+#pilotProgress {
+  color: #c1ef79;
+  font: 12px monospace;
+}
+#pilotPose {
+  white-space: pre;
+  font: 13px/1.5 monospace;
+  color: #aed5eb;
+  margin: 6px 0;
+}
+#pilotProgram {
+  width: 100%;
+  height: clamp(88px, 20vh, 220px);
+  resize: vertical;
+  padding: 10px;
+  background: #09151d;
+  color: #e7f5fb;
+  font: 14px/1.45 monospace;
+  border: 1px solid #425d6a;
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+#pilotProgram:focus {
+  outline: 2px solid #c1ef79;
+}
+#pilotProgram:disabled {
+  opacity: 0.8;
+}
+#pilotConsole .pilotHint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #bacdd8;
+  margin: 4px 0 8px;
+}
+#pilotExecute {
+  min-height: 34px;
+  font-size: 13px;
+}
+@media (max-height: 800px) {
+  #pilotProgram {
+    height: 95px;
+  }
+  #pilotConsole {
+    margin: 5px 0;
+    padding: 7px;
+  }
+  #pilotPose {
+    font-size: 12px;
+    margin: 3px 0;
+  }
+}
+
+#pilot:has(#pilotConsole:not([hidden])) #pilotStop {
+  position: sticky;
+  bottom: 0;
+  margin-top: 4px;
+  z-index: 2;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick {
+  grid-template-columns: 1fr auto;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick :is(input, button) {
+  display: none;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick:before {
+  content: "Simulation speed";
+  font-size: 13px;
+  color: #b2c8d6;
+  align-self: center;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick select {
+  width: 72px;
+}

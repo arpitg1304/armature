@@ -1,3 +1,9 @@
+import {
+  checkProgram,
+  parseProgram,
+  orientation,
+  poseRotation,
+} from "./cartesian.js";
 // One command at a time. The regular Teach controller still owns IK and limits.
 export function createPilot({
   getPilotLab,
@@ -5,6 +11,7 @@ export function createPilot({
   env,
   state,
   start,
+  rebase,
   pause,
   message,
   grip,
@@ -13,12 +20,19 @@ export function createPilot({
   root.id = "pilot";
   root.hidden = true;
   root.innerHTML = `
-    <div class="pilotTitle"><strong>World axes · mm</strong><span id="pilotState">Paused</span></div>
+    <div class="pilotTitle"><button type="button" id="pilotConsoleToggle" aria-expanded="false" aria-controls="pilotConsole">Console ↗</button><span id="pilotState">Paused</span></div>
     <form id="pilotQuick">
       <input id="pilotXYZ" aria-label="XYZ in mm, one axis, open or close" autocomplete="off" spellcheck="false" placeholder="X Y Z mm · Y80 · C · O" required>
       <button type="submit" class="primary">Go</button>
       <select id="pilotRate" aria-label="Simulation speed" title="Simulation speed"><option value="1">1×</option><option value="4" selected>4×</option></select>
     </form>
+    <section id="pilotConsole" hidden>
+      <div class="pilotTop"><strong>Cartesian · mm</strong><span id="pilotProgress" role="status">Ready</span></div>
+      <div id="pilotPose" aria-label="Measured tool pose"></div>
+      <textarea id="pilotProgram" aria-label="Cartesian command sequence" spellcheck="false" maxlength="12000" placeholder="MOVE 60 150 -30&#10;POSE 60 150 -30 90 0 0&#10;CLOSE&#10;RETRACT 80"></textarea>
+      <div class="pilotHint">One per line · Y up · rotations in degrees<br>MOVE · POSE · CLOSE · OPEN · RETRACT</div>
+      <button id="pilotExecute" class="wide primary">Run sequence · ⌘ / Ctrl + Enter</button>
+    </section>
     <div class="pilotSteps" role="group" aria-label="Step distance in millimetres">
       ${[1, 5, 10, 50, 100].map((mm) => `<button data-mm="${mm}" aria-label="${mm} mm step" aria-pressed="${mm === 10}">${mm}</button>`).join("")}
     </div>
@@ -37,12 +51,77 @@ export function createPilot({
         .join("")}
     </div>
     <div class="pilotTitle"><strong>Gripper <span id="pilotJaw"></span></strong><span id="pilotContact"></span></div>
-    <div class="fieldPair"><button data-grip="open">Open</button><button data-grip="close">Close</button></div>
+    <div class="fieldPair pilotJawButtons"><button data-grip="open">Open</button><button data-grip="close">Close</button></div>
     <button id="pilotStop" class="wide demoStop">Pause · Esc</button>`;
   panel.querySelector("#demoControlBody").before(root);
+  const editor = root.querySelector("#pilotProgram");
+  const consolePanel = root.querySelector("#pilotConsole");
+  const toggle = root.querySelector("#pilotConsoleToggle");
+  const progress = root.querySelector("#pilotProgress");
+  let batch = null;
+  toggle.onclick = () => {
+    consolePanel.hidden = !consolePanel.hidden;
+    toggle.setAttribute("aria-expanded", String(!consolePanel.hidden));
+    toggle.textContent = consolePanel.hidden ? "Console ↗" : "← Axis pad";
+    refresh();
+    if (!consolePanel.hidden) editor.focus();
+  };
+  function runProgram(text) {
+    if (
+      motion ||
+      state().running ||
+      root.hidden ||
+      panel.hidden ||
+      getPilotLab()?.closed ||
+      state().training ||
+      state().replay
+    )
+      return false;
+    try {
+      const program = parseProgram(
+        text,
+        env()
+          .tcp()
+          .toArray()
+          .map((v) => v * 1000),
+        getPilotLab()?.remaining,
+      );
+      checkProgram(env(), program);
+      batch = { program, index: 0, id: commandCount + 1 };
+      return nextStep();
+    } catch (error) {
+      batch = null;
+      progress.textContent = "Check input";
+      message(error.message);
+      return false;
+    }
+  }
+  function nextStep() {
+    const { target, angles, jaw } = batch.program[batch.index];
+    const point = env().tcp().toArray();
+    const offset = target?.map((v, i) => v - point[i] * 1000);
+    const delta = offset ? Math.hypot(...offset) : 0;
+    if (delta > 400) {
+      pause(
+        "Step " + (batch.index + 1) + " exceeds 400 mm from the measured pose.",
+      );
+      return false;
+    }
+    progress.textContent = batch.index + 1 + " / " + batch.program.length;
+    return move(null, delta, jaw, "console", offset, angles);
+  }
+  root.querySelector("#pilotExecute").onclick = () => runProgram(editor.value);
+  editor.onkeydown = (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (!e.repeat) runProgram(editor.value);
+    }
+  };
   const steps = root.querySelectorAll("[data-mm]");
   const commands = root.querySelectorAll("[data-axis],[data-grip]");
-  const controls = root.querySelectorAll("button:not(#pilotStop),input");
+  const controls = root.querySelectorAll(
+    "button:not(#pilotStop),input,select,textarea",
+  );
   const outputs = root.querySelectorAll("output");
   let commandCount = 0,
     startedAt = null,
@@ -70,6 +149,19 @@ export function createPilot({
     root.querySelector("#pilotContact").textContent = robot.grasped
       ? "Both fingers in contact"
       : "No bilateral grasp";
+    if (!consolePanel.hidden) {
+      const euler = new robot.T.Euler().setFromQuaternion(
+        orientation(robot),
+        "XYZ",
+      );
+      root.querySelector("#pilotPose").textContent =
+        "XYZ  " +
+        position.map((v) => (v * 1000).toFixed(1)).join("  ") +
+        "\nRot  " +
+        [euler.x, euler.y, euler.z]
+          .map((v) => ((v * 180) / Math.PI).toFixed(1) + "°")
+          .join("  ");
+    }
     const current = state();
     const blocked =
       getPilotLab()?.closed ||
@@ -117,6 +209,10 @@ export function createPilot({
     event.preventDefault();
     if (motion || state().running) return;
     const text = quick.value.trim().toLowerCase();
+    if (text.includes(";") || /^(move|pose|retract)\b/.test(text)) {
+      if (runProgram(text)) quick.value = "";
+      return;
+    }
     const point = env()
       .tcp()
       .toArray()
@@ -150,11 +246,11 @@ export function createPilot({
     else quick.select();
     quick.focus({ preventScroll: true });
   };
-  function move(axis, delta, jaw, source, offset) {
+  function move(axis, delta, jaw, source, offset, angles) {
     if (
       getPilotLab()?.closed ||
       motion ||
-      state().running ||
+      (state().running && !batch) ||
       panel.hidden ||
       root.hidden
     )
@@ -163,21 +259,26 @@ export function createPilot({
       message("Choose a destination within 400 mm of the current position.");
       return false;
     }
-    if (!jaw && Math.abs(delta) < 0.05) {
+    if (!batch && !jaw && Math.abs(delta) < 0.05) {
       message("Already at that position.");
       return false;
     }
     try {
-      start();
+      if (batch?.index) rebase();
+      else start();
       startedAt ??= performance.now();
       commandCount++;
       const origin = env().tcp().clone();
       motion = {
         origin,
         axis,
-        direction: offset
-          ? offset.map((v) => v / delta)
-          : [0, 1, 2].map((i) => (axis === i ? Math.sign(delta) : 0)),
+        rotation: angles ? poseRotation(env(), angles) : null,
+        part: env().graspIndex,
+        offset,
+        direction:
+          offset && delta
+            ? offset.map((v) => v / delta)
+            : [0, 1, 2].map((i) => (axis === i ? Math.sign(delta) : 0)),
         jaw,
         carrying: env().grasped,
         ramp:
@@ -196,8 +297,25 @@ export function createPilot({
         remaining: Math.abs(delta),
         ticks: 0,
       };
+      // Share a smooth progress curve for translation and rotation so the
+      // executed POSE tracks the path sampled in checkProgram.
+      if (motion.rotation) {
+        motion.ramp = Math.max(
+          motion.ramp,
+          3,
+          Math.ceil(1.5 * Math.max(motion.rotation.ticks, motion.distance / 2)),
+        );
+      }
       getPilotLab()?.begin({
         source,
+        ...(batch
+          ? {
+              batchId: batch.id,
+              batchStep: batch.index + 1,
+              batchSize: batch.program.length,
+              ...(angles ? { anglesDeg: angles } : {}),
+            }
+          : {}),
         simulationRate: Number(rate.value),
         kind: jaw || "move",
         ...(jaw
@@ -247,7 +365,16 @@ export function createPilot({
       motion.direction.forEach((v, i) => (translation[i] = (v * step) / 4));
       motion.remaining -= step;
     }
+    const rotation = motion?.rotation;
+    let toolOrientation;
+    if (rotation) {
+      const f = Math.min(1, (motion.ticks + 1) / motion.ramp);
+      toolOrientation = rotation.from
+        .clone()
+        .slerp(rotation.to, f * f * (3 - 2 * f));
+    }
     return {
+      toolOrientation,
       device: "pilot",
       enabled: true,
       fine: false,
@@ -259,6 +386,13 @@ export function createPilot({
     if (!motion) return;
     const robot = env();
     const { origin, axis, jaw, remaining } = motion;
+    if (
+      batch &&
+      !jaw &&
+      motion.carrying &&
+      (!robot.grasped || motion.part !== robot.graspIndex)
+    )
+      error = "Grip lost. Check the part before continuing.";
     const settled = robot.q.every(
       (v, i) => Math.abs(v - robot.target[i]) < 0.0001,
     );
@@ -268,6 +402,7 @@ export function createPilot({
       !robot.terminated &&
       !robot.truncated &&
       (remaining ||
+        motion.ticks < motion.ramp ||
         !settled ||
         motion.ticks < 3 ||
         (robot.stable > 0 && robot.stable < 15))
@@ -279,8 +414,59 @@ export function createPilot({
       : axis === null
         ? `XYZ moved ${(Math.hypot(...delta) * 1000).toFixed(1)} mm`
         : `${"XYZ"[axis]} moved ${(delta[axis] * 1000).toFixed(1)} mm`;
+    if (batch && !error && !jaw) {
+      const missed =
+        Math.hypot(...delta.map((v, i) => v * 1000 - motion.offset[i])) > 3;
+      const rotated =
+        motion.rotation &&
+        orientation(robot).angleTo(motion.rotation.to) > 0.05;
+      if (missed || rotated)
+        error = "Tool missed the requested pose. Check reach and orientation.";
+    }
+    const failedGrip = jaw === "close" && !robot.grasped;
+    if (batch && jaw === "open" && robot.grasped && !error)
+      error = "Part still held.";
     motion = null;
     getPilotLab()?.endCommand(error || (settled ? "done" : "step limit"));
+    if (batch) {
+      const step = batch.index + 1;
+      const failure =
+        error ||
+        (!settled
+          ? "Step limit reached."
+          : failedGrip
+            ? "No two-finger contact."
+            : "");
+      const done = robot.terminated || robot.truncated || getPilotLab()?.closed;
+      if (!done && !failure && step < batch.program.length) {
+        batch.index++;
+        nextStep();
+        return;
+      }
+      batch = null;
+      if (robot.terminated) {
+        progress.textContent = "Ended · " + step;
+        pause("Task ended at step " + step + ". Check the run report.");
+        refresh();
+        return;
+      }
+      progress.textContent = failure
+        ? "Stopped · " + step
+        : done
+          ? "Ended · " + step
+          : "Done · " + step;
+      if (!done) {
+        pause(
+          failure
+            ? "Step " + step + " stopped. " + failure
+            : "Sequence complete. " +
+                step +
+                (step === 1 ? " command." : " commands."),
+        );
+        refresh();
+        return;
+      }
+    }
     if (robot.config.pilotTransfer && robot.terminated) {
       pause(
         "Transfer complete. Cube settled in the zone with the gripper open.",
@@ -306,12 +492,17 @@ export function createPilot({
     input,
     afterStep,
     reset() {
+      batch = null;
+      editor.value = "";
+      progress.textContent = "Ready";
       motion = null;
       commandCount = 0;
       startedAt = endedAt = null;
       for (const field of root.querySelectorAll("input")) field.value = "";
     },
     cancel() {
+      if (batch) progress.textContent = "Stopped · " + (batch.index + 1);
+      batch = null;
       if (motion) getPilotLab()?.endCommand("interrupted");
       motion = null;
     },

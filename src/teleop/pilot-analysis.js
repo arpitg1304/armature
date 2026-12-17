@@ -87,6 +87,9 @@ export function analyzePilot(run) {
   const errors = run.grade.errorsMm;
   return {
     events,
+    submissions: commands.filter(
+      (c) => c.source !== "console" || c.batchStep === 1,
+    ).length,
     drops,
     recoveries,
     recoveryRate: drops ? recoveries / drops : null,

@@ -23,7 +23,7 @@ Operator identity and assistance are self-reported. Screen mode runs in the same
 
 ## Drive from the keyboard
 
-The first field in **World axes** keeps focus after each command. Type one command and press Enter. You can type the next one during motion. Wait for **Paused** before pressing Enter again. Pilot never queues a move.
+The first field on the **Axis pad** keeps focus after each command. Type one command and press Enter. You can type the next command during motion. Wait for **Paused** before pressing Enter again.
 
 | Input | Effect |
 | --- | --- |
@@ -33,6 +33,46 @@ The first field in **World axes** keeps focus after each command. Type one comma
 | `O` or `open` | Open the gripper. |
 
 Each command costs one action. The straight-line distance limit is 400 mm. Lift separately before crossing obstacles. **4×** is the default Pilot simulation rate. **1×** makes delicate motions easier to watch. Both run the same physics ticks and joint limits. Actual speed depends on browser performance. Record the rate when comparing wall times.
+
+## Run a Cartesian sequence
+
+In **Teach → Pilot**, click **Console**. Enter one command per line and choose **Run sequence** or press ⌘/Ctrl + Enter. You can also separate commands with semicolons in the single-line XYZ field. The console shows measured tool position and orientation.
+
+| Command | Effect |
+| --- | --- |
+| `MOVE 60 150 -30` | Move to absolute world XYZ in mm while holding tool orientation. |
+| `POSE 10 300 0 95 0 0` | Move and rotate to an absolute tool pose. The final three values are intrinsic XYZ Euler angles in degrees, relative to the world frame. Rotation follows the shortest quaternion path. |
+| `Y120` | Set the height of the planned waypoint. Single-axis X and Z work too. |
+| `RETRACT 80` | Add 80 mm to the preceding planned world Y height. |
+| `CLOSE` or `OPEN` | Close or release the gripper and check contact before continuing. |
+
+Before moving, Studio checks syntax, remaining command budget, the 400 mm limit per move and sampled inverse kinematics along each segment. A rejected sequence consumes no physics ticks. This check cannot predict collisions or guarantee a grasp. Use explicit clearance waypoints. A batch stops on missed contact, loss of the carried part, failed release, tracking error, completion or timeout. **Esc** cancels the remaining steps. Inspect the scene and replace the text before running again. The editor retains the full original sequence.
+
+One submission can contain up to 120 commands. Each executed line counts against the screen budget. **Steps / submissions** distinguishes robot commands from operator submissions. Exported commands include batch ID, step number, planned batch size and pose angles where applicable.
+
+<details>
+<summary>Practice only · reproduce the colour sorting regression</summary>
+
+Start a fresh **Colour sorting** challenge. Paste the following into **Console** and run once. This scripted test uses known coordinates. Keep it out of independent screen-only evaluations.
+
+```text
+MOVE 20 20 -80
+CLOSE
+RETRACT 80
+MOVE 190 100 80
+Y30
+OPEN
+Y100
+MOVE 20 100 80
+Y20
+CLOSE
+RETRACT 80
+MOVE 190 100 -80
+Y30
+OPEN
+```
+
+</details>
 
 ## Choose a movement
 
@@ -55,7 +95,11 @@ The offline browser regression exercises two ways through the default scene. Usi
 
 Start **Single cube** in **Screen only** mode. Select the appropriate operator before starting. Give your computer-use agent the following instruction.
 
-> Use only the visible Pilot controls and camera views. Pick up the cube, move it to the matching square and release it. Use the first World axes field. Enter absolute X Y Z in mm, a single axis like Y100, C to close or O to open. Press Enter after each command. Use small steps to correct alignment. Wait for each motion to finish. Check that the cube rises with the gripper. Report the final message, command count and time. Stop if you need a reset or manual help.
+> Use only the visible Pilot controls and camera views. Pick up the cube, move it to the matching square and release it. Use the first XYZ field. Enter absolute X Y Z in mm, a single axis like Y100, C to close or O to open. Press Enter after each command. Use small steps to correct alignment. Wait for each motion to finish. Check that the cube rises with the gripper. Report the final message, command count and time. Stop if you need a reset or manual help.
+
+For an independent sorting trial, start **Colour sorting** in **Screen only** and open **Console** before invoking your operator.
+
+> Sort both cubes onto their matching colours using the visible cameras and Cartesian console. Estimate positions from the scene. Submit multiple lines together using MOVE x y z in absolute millimetres, CLOSE, RETRACT mm upward and OPEN. Y is height. Lift before crossing the table. On a stop, inspect the scene and replace the old sequence with a recovery plan. Use no scripts, developer tools, resets or supplied solutions. Report the outcome, steps, submissions and elapsed time.
 
 ## Inspect a run
 

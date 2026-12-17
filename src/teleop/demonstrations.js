@@ -131,6 +131,10 @@ function createDemonstrationStudio({
     env: e,
     state: t,
     start: fe,
+    rebase: () => {
+      e().target = e().q.slice();
+      Nt();
+    },
     pause: Kt,
     message: tt,
     grip: (open) => {
@@ -591,7 +595,21 @@ function createDemonstrationStudio({
       ),
       Ct = T.clone();
     X("demoFrame").value === "tool" ? Ct.multiply(Xt) : Ct.premultiply(Xt);
-    let _t = ze.enabled && (it.lengthSq() > 0 || lt.lengthSq() > 0),
+    if (ze.toolOrientation) {
+      Ct.copy(ze.toolOrientation);
+      // Preserve measured request provenance for demonstration capture.
+      const delta = Ct.clone().multiply(T.clone().invert());
+      if (delta.w < 0) delta.set(-delta.x, -delta.y, -delta.z, -delta.w);
+      const axis = new s.Vector3(delta.x, delta.y, delta.z);
+      const angle = 2 * Math.atan2(axis.length(), delta.w);
+      ze.rotation = axis
+        .normalize()
+        .multiplyScalar((angle * 30) / st)
+        .toArray();
+    }
+    let _t =
+        ze.enabled &&
+        (it.lengthSq() > 0 || lt.lengthSq() > 0 || !!ze.toolOrientation),
       ft = Y.target.slice();
     if (((E = ""), _t))
       if (!(

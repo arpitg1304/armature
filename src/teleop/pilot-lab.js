@@ -87,7 +87,7 @@ export function installPilotLab({
       ["Commands active", (a.activeMs / 1000).toFixed(1) + " s"],
       ["Idle time", (a.betweenMs / 1000).toFixed(1) + " s"],
       ["Active time", pct(a.activeFraction)],
-      ["Commands", run.commands.length],
+      ["Steps / submissions", run.commands.length + " / " + a.submissions],
       ["Elapsed", (run.elapsedMs / 1000).toFixed(1) + " s"],
       ["Ticks", run.ticks],
       ["Grasp attempts", run.graspAttempts],
@@ -253,6 +253,9 @@ export function installPilotLab({
   };
   return {
     timeline,
+    get remaining() {
+      return this.screen ? screenLimit - active.commands.length : undefined;
+    },
     get screen() {
       return active?.mode === "screen";
     },
@@ -270,7 +273,9 @@ export function installPilotLab({
     setup(item, settings) {
       closed = false;
       selected = item;
-      byId("pilotXYZ").focus({ preventScroll: true });
+      byId(byId("pilotConsole").hidden ? "pilotXYZ" : "pilotProgram").focus({
+        preventScroll: true,
+      });
       byId("pilotHelp").hidden = false;
       byId("pilotHelp").textContent = "Log help";
       byId("pilotHelp").title =
