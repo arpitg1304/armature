@@ -1,10 +1,21 @@
+import { readPilotReport } from "./pilot-import.js";
+import { installTimeline } from "./pilot-timeline.js";
 import { challenges } from "./challenges.js";
 import { newPilotRun, screenLimit } from "./pilot-run.js";
 
 const byId = (id) => document.getElementById(id);
 const find = (id) => challenges.find((c) => c.id === id);
 
-export function installPilotLab({ env, busy, launch, replay, save, stop }) {
+export function installPilotLab({
+  env,
+  busy,
+  launch,
+  replay,
+  save,
+  stop,
+  toggle,
+}) {
+  const timeline = installTimeline(toggle);
   const toolbar = document.createElement("div");
   toolbar.id = "pilotLab";
   toolbar.innerHTML =
@@ -21,7 +32,10 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
     <div class="pilotOptions"><label>Mode<select id="pilotMode"><option value="practice">Practice</option><option value="screen">Screen only</option></select></label>
     <label>Operator · self-reported<select id="pilotOperator"><option>Unspecified</option><option>Human</option><option>Skydive</option><option>Other agent</option></select></label></div>
     <p id="pilotRules"></p>
-    <button class="primary wide" id="pilotStart">Start challenge</button></section>
+    <button class="primary wide" id="pilotStart">Start challenge</button>
+    <button id="pilotImport" class="wide">Open Pilot JSON…</button>
+    <input type="file" id="pilotFile" hidden accept=".json,application/json">
+    <div role="alert" id="pilotFileError"></div></section>
     <section id="pilotResults">
     <select aria-label="Recent attempts" id="pilotHistory"></select>
     <div id="pilotNumbers"></div>
@@ -57,11 +71,22 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
       : "Choose a challenge";
     byId("pilotChoose").hidden = results;
     byId("pilotResults").hidden = !results;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
   const display = () => {
     const run = history[Number(byId("pilotHistory").value)];
+    const a = run.analysis;
+    const pct = (v) => (v === null ? "—" : (100 * v).toFixed(0) + "%");
     const metrics = [
+      ["Drops", a.drops],
+      ["Recovered", a.drops ? a.recoveries + " / " + a.drops : "—"],
+      ["Recovery rate", pct(a.recoveryRate)],
+      ["Cmd / part", a.commandsPerPart?.toFixed(1) ?? "—"],
+      ["Mean error", a.meanErrorMm.toFixed(2) + " mm"],
+      ["Help / 100 cmd", a.interventionsPer100Commands?.toFixed(1) ?? "—"],
+      ["Commands active", (a.activeMs / 1000).toFixed(1) + " s"],
+      ["Idle time", (a.betweenMs / 1000).toFixed(1) + " s"],
+      ["Active time", pct(a.activeFraction)],
       ["Commands", run.commands.length],
       ["Elapsed", (run.elapsedMs / 1000).toFixed(1) + " s"],
       ["Ticks", run.ticks],
@@ -78,12 +103,18 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
     byId("pilotNumbers").innerHTML = metrics
       .map(([name, value]) => `<div>${name}<strong>${value}</strong></div>`)
       .join("");
+    const rates = new Set(run.commands.map((c) => c.simulationRate ?? 1));
     const failed = Object.entries(run.grade.checks)
       .filter(([, v]) => !v)
       .map(([key]) => key);
     byId("pilotChecks").textContent = [
-      run.operator,
+      (run.imported ? "Imported · " : "") + run.operator,
       run.mode === "screen" ? "Screen only" : "Practice",
+      rates.size > 1
+        ? "Mixed speeds"
+        : rates.size
+          ? [...rates][0] + "×"
+          : "No commands",
       failed.length
         ? "Unmet checks · " + failed.join(", ")
         : "All physical checks passed",
@@ -151,6 +182,27 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
       active?.mode === "screen"
     )
       finish("stopped");
+    showHistory();
+  };
+  byId("pilotImport").onclick = () => byId("pilotFile").click();
+  byId("pilotFile").onchange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      if (file.size > 8 * 1024 * 1024) throw Error();
+      const run = readPilotReport(await file.text());
+      if (busy() || !dialog.open || active?.mode === "screen") return;
+      history.unshift(run);
+      history.length = Math.min(5, history.length);
+      byId("pilotReport").disabled = false;
+      showHistory();
+    } catch {
+      byId("pilotFileError").textContent =
+        "Choose a valid Panda Pilot JSON report under 8 MB.";
+    }
+  };
+  function showHistory() {
     if (!history.length) return;
     byId("pilotHistory").replaceChildren(
       ...history.map(
@@ -163,7 +215,7 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
     );
     display();
     show(true);
-  };
+  }
   byId("pilotExport").onclick = () => {
     const run = history[Number(byId("pilotHistory").value)];
     save(
@@ -177,6 +229,7 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
     dialog.close();
     const run = history[Number(byId("pilotHistory").value)];
     finish("replaced");
+    timeline.show(run.analysis.events);
     replay({
       config: structuredClone(run.config),
       frames: run.frames,
@@ -185,6 +238,7 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
   };
   byId("pilotChallenges").onclick = () => {
     if (busy() || active?.mode === "screen") return;
+    byId("pilotFileError").textContent = "";
     byId("pilotMode").onchange();
     pick(selected);
     show(false);
@@ -198,6 +252,7 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
     });
   };
   return {
+    timeline,
     get screen() {
       return active?.mode === "screen";
     },
@@ -205,6 +260,7 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
       return closed;
     },
     reset() {
+      timeline.hide();
       finish("reset");
       closed = false;
     },
@@ -214,6 +270,7 @@ export function installPilotLab({ env, busy, launch, replay, save, stop }) {
     setup(item, settings) {
       closed = false;
       selected = item;
+      byId("pilotXYZ").focus({ preventScroll: true });
       byId("pilotHelp").hidden = false;
       byId("pilotHelp").textContent = "Log help";
       byId("pilotHelp").title =

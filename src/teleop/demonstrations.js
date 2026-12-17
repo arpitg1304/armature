@@ -1110,6 +1110,9 @@ function createDemonstrationStudio({
     at(),
     {
       action: Ce,
+      get pilotRate() {
+        return pilot.rate;
+      },
       get pilotMoving() {
         return pilot.moving;
       },

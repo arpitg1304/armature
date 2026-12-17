@@ -1066,6 +1066,7 @@ function startReplay(u, pilotEpisode) {
     showRecorder(true);
     stressReplayTime = 0;
     stressReplayPlaying = true;
+    pilotLab.timeline.update(0, true);
   }
 }
 function updateReplayStatus(u, a) {
@@ -1143,6 +1144,8 @@ function showReplayFrame(u) {
       environment,
       Object.values(a._fastening ?? {}),
     );
+    if (replay.episode.pilotReplay)
+      pilotLab.timeline.update(u, stressReplayPlaying);
     (cameraRig?.showRecorded(a),
       updateReplayStatus(a, u),
       (element("phase").textContent = "Recorded replay \xB7 frame " + u),
@@ -2173,7 +2176,12 @@ function animate(u) {
   }
   if (running && !training) {
     stepAccumulator +=
-      a * (controlMode === "teleop" ? 1 : Number(element("speed").value));
+      a *
+      (controlMode === "teleop"
+        ? demonstrations?.pilotMoving
+          ? demonstrations.pilotRate
+          : 1
+        : Number(element("speed").value));
     let l = 8;
     for (; stepAccumulator >= CONTROL_DT && running && l-- > 0;)
       (advanceControl(), (stepAccumulator -= CONTROL_DT));
@@ -2537,6 +2545,12 @@ if (!globalThis.ARMATURE_TEST) {
       ),
     launch: resetPilotChallenge,
     replay: (episode) => startReplay(null, episode),
+    toggle: () => {
+      if (!replay?.episode.pilotReplay) return;
+      stressReplayTime = replay.index / CONTROL_HZ;
+      stressReplayPlaying = !stressReplayPlaying;
+      pilotLab.timeline.update(replay.index, stressReplayPlaying);
+    },
     save: saveDownload,
     stop: () => demonstrations.pause("Pilot trial ended."),
   });

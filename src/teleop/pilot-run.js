@@ -1,3 +1,4 @@
+import { analyzePilot } from "./pilot-analysis.js";
 // The operator supplies commands. Only measured simulator state can pass a run.
 export const screenLimit = 120;
 export function gradePilot(robot) {
@@ -41,6 +42,7 @@ function snapshot(robot) {
   const o = robot.observe();
   return {
     _simulationStep: robot.steps,
+    graspIndex: robot.graspIndex,
     "observation.state": o.state.slice(),
     "observation.tcp": o.tcp.slice(),
     "observation.object_positions": o.objectPositions.slice(),
@@ -96,7 +98,7 @@ export function newPilotRun(robot, mode, operator) {
     finish(reason) {
       this.endCommand(reason);
       const attempts = commands.filter((c) => c.kind === "close");
-      return {
+      const run = {
         format: "armature-pilot-v1",
         mode,
         operator,
@@ -124,6 +126,8 @@ export function newPilotRun(robot, mode, operator) {
         commands,
         frames,
       };
+      run.analysis = analyzePilot(run);
+      return run;
     },
   };
 }

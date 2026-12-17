@@ -1,3 +1,4 @@
+import { readPilotReport } from "../src/teleop/pilot-import.js";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { pathToFileURL } from "node:url";
@@ -34,7 +35,11 @@ try {
       let now = window.lastPaint ?? performance.now();
 
       for (const cmd of route.split(" ")) {
-        if (cmd === "close" || cmd === "open")
+        if (cmd.startsWith("@")) {
+          const el = document.getElementById("pilotXYZ");
+          el.value = cmd.slice(1);
+          el.form.requestSubmit();
+        } else if (cmd === "close" || cmd === "open")
           document.querySelector('[data-grip="' + cmd + '"]').click();
         else {
           const el = document.getElementById("pilot" + cmd[0]);
@@ -62,6 +67,83 @@ try {
       };
     }, route);
   }
+  const sortURL =
+    pathToFileURL("dist/robotics-arm-studio.html").href + "?example=pilot-sort";
+  await page.goto(sortURL);
+  const field = page.locator("#pilotXYZ");
+  for (const invalid of [
+    "X1000",
+    "99,,30",
+    "20 30",
+    "Infinity 0 0",
+    "300 320 300",
+  ]) {
+    await field.fill(invalid);
+    await field.press("Enter");
+    await page.evaluate(() => paintFrame(performance.now() + 100));
+    assert.equal(await page.evaluate(() => armature.frame().tick), 0);
+  }
+  await field.fill("20 100 -80");
+  await field.press("Enter");
+  assert.equal(await field.inputValue(), "");
+  assert.equal(
+    await field.evaluate((el) => document.activeElement === el),
+    true,
+  );
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => paintFrame(performance.now() + 200));
+  assert.equal(await page.evaluate(() => armature.frame().tick), 0);
+  const routeXYZ =
+    "@20,20,-80 @c @y100 @190,100,80 @y30 @o @y100 @20,100,80 @y20 @c @y100 @190,100,-80 @y30 @o";
+  const runs = [];
+  for (const speed of ["1", "4"]) {
+    await page.goto(sortURL);
+    await page.selectOption("#pilotRate", speed);
+    await exercise(routeXYZ);
+    const fast = await report();
+    console.log(
+      "Quick sort",
+      speed,
+      fast.outcome,
+      fast.commands.length,
+      fast.ticks,
+      fast.grade.errorsMm,
+    );
+    assert.equal(fast.outcome, "passed");
+    assert.equal(fast.commands.length, 14);
+    assert.equal(fast.analysis.drops, 0);
+    assert.ok(fast.commands.every((c) => c.simulationRate === Number(speed)));
+    assert.ok(Math.max(...fast.grade.errorsMm) < 6);
+    assert.deepEqual(
+      readPilotReport(JSON.stringify(fast)).analysis,
+      fast.analysis,
+    );
+    runs.push(fast);
+  }
+  assert.deepEqual(runs[0].frames, runs[1].frames);
+  await page.click("#pilotDismiss");
+  await page.click("#pilotChallenges");
+  const upload = (payload) =>
+    page.setInputFiles("#pilotFile", {
+      name: "sort.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(payload)),
+    });
+  await upload({});
+  await page.waitForSelector("#pilotFileError:not(:empty)");
+  await upload(runs[0]);
+  await page.click("#pilotReplay");
+  await page.locator('[data-event="grasp"]').first().click();
+  assert.equal(
+    Number(await page.inputValue("#scrub")),
+    runs[0].analysis.events[0].tick,
+  );
+  await page.click("#pilotPlay");
+  await page.evaluate(() => paintFrame((lastPaint += 100)));
+  assert.ok(
+    Number(await page.inputValue("#scrub")) > runs[0].analysis.events[0].tick,
+  );
+  await page.click("#exitReplay");
   for (const [id, route] of Object.entries(routes)) {
     await page.goto(
       pathToFileURL("dist/robotics-arm-studio.html").href +
@@ -77,6 +159,10 @@ try {
     console.log(id, run.outcome, run.ticks, run.grade.checks);
     assert.equal(run.outcome, "passed");
     assert.equal(run.challenge, id);
+    assert.deepEqual(
+      readPilotReport(JSON.stringify(run)).analysis,
+      run.analysis,
+    );
     assert.equal(run.frames.length, run.ticks + 1);
     assert.equal(run.commands.length, route.split(" ").length);
     assert.ok(

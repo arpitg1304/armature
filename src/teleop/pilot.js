@@ -14,6 +14,11 @@ export function createPilot({
   root.hidden = true;
   root.innerHTML = `
     <div class="pilotTitle"><strong>World axes · mm</strong><span id="pilotState">Paused</span></div>
+    <form id="pilotQuick">
+      <input id="pilotXYZ" aria-label="XYZ in mm, one axis, open or close" autocomplete="off" spellcheck="false" placeholder="X Y Z mm · Y80 · C · O" required>
+      <button type="submit" class="primary">Go</button>
+      <select id="pilotRate" aria-label="Simulation speed" title="Simulation speed"><option value="1">1×</option><option value="4" selected>4×</option></select>
+    </form>
     <div class="pilotSteps" role="group" aria-label="Step distance in millimetres">
       ${[1, 5, 10, 50, 100].map((mm) => `<button data-mm="${mm}" aria-label="${mm} mm step" aria-pressed="${mm === 10}">${mm}</button>`).join("")}
     </div>
@@ -87,14 +92,16 @@ export function createPilot({
       ? `${commandCount} cmd · ${seconds.toFixed(1)} s · ${status}`
       : status;
     for (const button of controls)
-      button.disabled = Boolean(blocked || current.running);
+      button.disabled = Boolean(
+        blocked || (current.running && button !== quick),
+      );
   }
   for (const button of commands)
     button.onclick = () => {
       const { axis, sign, grip: jaw } = button.dataset;
       move(Number(axis), jaw ? 0 : Number(sign) * distance, jaw, "button");
     };
-  root.querySelectorAll("form").forEach((form, axis) => {
+  root.querySelectorAll(".pilotRow").forEach((form, axis) => {
     form.onsubmit = (event) => {
       event.preventDefault();
       const field = form.querySelector("input");
@@ -102,7 +109,48 @@ export function createPilot({
       if (move(axis, delta, null, "destination")) field.value = "";
     };
   });
-  function move(axis, delta, jaw, source) {
+  const quick = root.querySelector("#pilotXYZ");
+  const rate = root.querySelector("#pilotRate");
+  quick.title =
+    "Absolute X Y Z in mm · Y is up · C closes · O opens · Enter to move";
+  root.querySelector("#pilotQuick").onsubmit = (event) => {
+    event.preventDefault();
+    if (motion || state().running) return;
+    const text = quick.value.trim().toLowerCase();
+    const point = env()
+      .tcp()
+      .toArray()
+      .map((v) => v * 1000);
+    const single = text.match(/^([xyz])\s*([+-]?(?:\d+\.?\d*|\.\d+))$/);
+    const jaw = /^(c|close)$/.test(text)
+      ? "close"
+      : /^(o|open)$/.test(text)
+        ? "open"
+        : null;
+    let accepted;
+    if (jaw) accepted = move(null, 0, jaw, "quick");
+    else if (single) {
+      const axis = "xyz".indexOf(single[1]);
+      accepted = move(axis, Number(single[2]) - point[axis], null, "quick");
+    } else {
+      const fields = text.split(/\s*,\s*|\s+/);
+      if (
+        fields.length !== 3 ||
+        !fields.every((v) => /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(v))
+      ) {
+        message(
+          "Enter X Y Z in mm, one axis like Y80, C to close or O to open.",
+        );
+        return;
+      }
+      const offset = fields.map((v, i) => Number(v) - point[i]);
+      accepted = move(null, Math.hypot(...offset), null, "quick", offset);
+    }
+    if (accepted) quick.value = "";
+    else quick.select();
+    quick.focus({ preventScroll: true });
+  };
+  function move(axis, delta, jaw, source, offset) {
     if (
       getPilotLab()?.closed ||
       motion ||
@@ -127,14 +175,21 @@ export function createPilot({
       motion = {
         origin,
         axis,
-        sign: Math.sign(delta),
+        direction: offset
+          ? offset.map((v) => v / delta)
+          : [0, 1, 2].map((i) => (axis === i ? Math.sign(delta) : 0)),
         jaw,
         carrying: env().grasped,
         ramp:
           env().config.pilotChallenge === "peg" && env().grasped
             ? Math.max(
                 12,
-                Math.ceil(Math.abs(delta) / (axis === 1 && delta < 0 ? 1 : 2)),
+                Math.ceil(
+                  Math.abs(delta) /
+                    ((offset ? offset[1] < 0 : axis === 1 && delta < 0)
+                      ? 1
+                      : 2),
+                ),
               )
             : 0,
         distance: Math.abs(delta),
@@ -143,20 +198,29 @@ export function createPilot({
       };
       getPilotLab()?.begin({
         source,
+        simulationRate: Number(rate.value),
         kind: jaw || "move",
         ...(jaw
           ? {}
-          : {
-              axis: "XYZ"[axis],
-              deltaMm: delta,
-              targetMm: origin.toArray()[axis] * 1000 + delta,
-            }),
+          : offset
+            ? {
+                axis: "XYZ",
+                deltaMm: offset,
+                targetMm: offset.map((v, i) => origin.toArray()[i] * 1000 + v),
+              }
+            : {
+                axis: "XYZ"[axis],
+                deltaMm: delta,
+                targetMm: origin.toArray()[axis] * 1000 + delta,
+              }),
       });
       if (jaw) grip(jaw === "open");
       message(
         jaw
           ? "Adjusting gripper…"
-          : `Moving ${"XYZ"[axis]} to ${(origin.toArray()[axis] * 1000 + delta).toFixed(1)} mm…`,
+          : offset
+            ? "Moving straight to XYZ…"
+            : `Moving ${"XYZ"[axis]} to ${(origin.toArray()[axis] * 1000 + delta).toFixed(1)} mm…`,
       );
       refresh();
       return true;
@@ -180,7 +244,7 @@ export function createPilot({
         step =
           motion.remaining - motion.distance * (1 - f) * (1 - f) * (1 + 2 * f);
       }
-      translation[motion.axis] = (motion.sign * step) / 4;
+      motion.direction.forEach((v, i) => (translation[i] = (v * step) / 4));
       motion.remaining -= step;
     }
     return {
@@ -212,7 +276,9 @@ export function createPilot({
     const delta = robot.tcp().clone().sub(origin).toArray();
     const result = jaw
       ? "Gripper command finished"
-      : `${"XYZ"[axis]} moved ${(delta[axis] * 1000).toFixed(1)} mm`;
+      : axis === null
+        ? `XYZ moved ${(Math.hypot(...delta) * 1000).toFixed(1)} mm`
+        : `${"XYZ"[axis]} moved ${(delta[axis] * 1000).toFixed(1)} mm`;
     motion = null;
     getPilotLab()?.endCommand(error || (settled ? "done" : "step limit"));
     if (robot.config.pilotTransfer && robot.terminated) {
@@ -248,6 +314,9 @@ export function createPilot({
     cancel() {
       if (motion) getPilotLab()?.endCommand("interrupted");
       motion = null;
+    },
+    get rate() {
+      return Number(rate.value);
     },
     get moving() {
       return !!motion;
