@@ -160,7 +160,7 @@ function createSceneBuilder(s) {
     ke = !1,
     Ee = null;
   try {
-    Ee = localStorage.getItem("armature.authoring.v1");
+    if (!s.temporary) Ee = localStorage.getItem("armature.authoring.v1");
   } catch {}
   if (Ee) {
     let I = document.createElement("button");
@@ -318,10 +318,16 @@ function createSceneBuilder(s) {
     notify?.();
   }
   const draftListeners = new Set();
+  function saveStatus() {
+    if (s.temporary) return "Practice session · Export to keep edits";
+    return ke ? "Export to save" : "Draft saved on this device";
+  }
   function bt() {
     invalidateReview();
     for (const listener of draftListeners) listener();
-    ((ke = !0), fe++);
+    fe++;
+    if (s.temporary) return;
+    ke = !0;
     try {
       (localStorage.setItem("armature.authoring.v1", JSON.stringify(le)),
         (ke = !1));
@@ -329,7 +335,7 @@ function createSceneBuilder(s) {
       Ce("Local draft is full. Export the project to keep these changes.");
     }
     let I = X("buildSaveState");
-    I && (I.textContent = ke ? "Export to save" : "Draft saved on this device");
+    I && (I.textContent = saveStatus());
   }
   function Be() {
     le ||
@@ -692,7 +698,7 @@ function createSceneBuilder(s) {
       (L.innerHTML = `<div class="buildHeading"><div><span class="buildKicker">${se === "scene" ? "SCENE COMPOSER" : "TASK BUILDER"}</span><h2>${se === "scene" ? "Your workcell" : "Define the sequence"}</h2></div><span class="buildCount">${se === "scene" ? le.entities.length + " items" : le.task.stages.length + " stages"}</span></div>
       ${Ca(se === "scene" ? "Project name" : "Task name", "buildName", se === "scene" ? le.name : le.task.name, 'maxlength="100"')}
       ${se === "scene" ? `<button id="buildCameras" class="wide buildQuiet" title="Save current camera settings in the project">${le.cameras ? "Update project cameras" : "Save cameras to project"}</button>` : ""}
-      <div class="buildFileActions"><button id="buildExport">Export project</button><button id="buildImport">Open project</button></div><p class="buildMeta" id="buildSaveState">${ke ? "Export to save" : "Draft saved on this device"}</p>
+      <div class="buildFileActions"><button id="buildExport">Export project</button><button id="buildImport">Open project</button></div><p class="buildMeta" id="buildSaveState">${saveStatus()}</p>
       ${
         se === "scene"
           ? `<button id="buildLibrary"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 22 7v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 4.5l10 5"/></svg>Object library<span>${libraryIndex.count} items ↗</span></button><div class="buildAdd"><select id="buildAsset" aria-label="Object to add">${[
@@ -793,6 +799,7 @@ function createSceneBuilder(s) {
                 "Current object poses captured. Undo restores your previous project.",
               ));
           })),
+        (X("buildRestore").hidden = !!s.temporary),
         (X("buildRestore").onclick = () =>
           qe(async () => {
             let te = Ee || localStorage.getItem("armature.authoring.v1");

@@ -1,0 +1,36 @@
+{
+  "id": "mixed-width-v1",
+  "version": 1,
+  "description": "Sort two to five cubes of different widths with a Franka Panda using a noisy tracker.",
+  "instruction": "Move each cube to its matching color zone. Release all cubes and let them settle inside their zones.",
+  "robotId": "panda",
+  "engine": "cannon",
+  "physicsMode": "kinematic",
+  "contactModel": "legacy",
+  "objective": "placement-v1",
+  "track": "tracker",
+  "publicSeeds": [42, 43, 44, 45],
+  "budgets": {
+    "ticks": 3600,
+    "readBudget": 8,
+    "timeoutSeconds": 30,
+    "resets": 0
+  },
+  "generator": {
+    "parts": [2, 5],
+    "widthMm": [25, 65],
+    "densityKgPerM3": [650, 950],
+    "friction": [0.7, 1.0],
+    "sourceXmm": [5, 45],
+    "targetXmm": [170, 210],
+    "rowPitchMm": 110,
+    "rowJitterMm": 4,
+    "zoneMm": 100
+  },
+  "scoring": {
+    "metric": "episode_success_rate",
+    "toleranceMm": 18,
+    "holdTicks": 15,
+    "requires": ["all_goals", "full_footprint", "released", "settled"]
+  }
+}
