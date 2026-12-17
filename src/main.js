@@ -1,3 +1,5 @@
+import { installPilotLab } from "./teleop/pilot-lab.js";
+import { challenges, challengeConfig } from "./teleop/challenges.js";
 import { syncPadMeshes } from "./robots/finger-pads.js";
 import boltExample from "../examples/fasten-bolt.json";
 import screwExample from "../examples/fasten-screw.json";
@@ -37,6 +39,7 @@ import { TRIAL_TASKS, createTrialLab } from "./experiments/trials.js";
 import { createStressLab } from "./stress/lab.js";
 import { createLightingLab } from "./scenes/lighting.js";
 import { createExperimentConfig } from "./experiments/config.js";
+import { createPilotViews, transferFeedback } from "./teleop/pilot-feedback.js";
 import { createDemonstrationStudio } from "./teleop/demonstrations.js";
 import { createSceneBuilder } from "./authoring/builder.js";
 if (!MEMORY_ENABLED)
@@ -182,6 +185,8 @@ var objectVisuals = [],
   learnedPolicy = null,
   replay = null,
   cameraRig = null,
+  pilotLab = null,
+  pilotViews = null,
   demonstrations = null,
   builder = null,
   challenge = null,
@@ -462,7 +467,27 @@ function switchRobot(u) {
       "Dataset capture \xB7 " + environment.model.label));
 }
 var stateView;
+function resetPilotChallenge(item, settings) {
+  if (!item) return resetScene();
+  batchRemaining = 0;
+  element("task").value = item.task;
+  resetScene(challengeConfig(item));
+  if (document.body.classList.contains("sidebarHidden"))
+    element("sidebarToggle").click();
+  element("tab-demo").click();
+  element("pilotView").click();
+  pilotLab.setup(item, settings);
+  updateStatus();
+  element("demoMessage").textContent = item.brief;
+  cameraTarget.set(0.08, 0.13, environment.trial ? -0.16 : -0.045);
+  cameraDistance = 1.2;
+  cameraInclination = 1.02;
+  cameraAzimuth = 1.42;
+  updateViewCamera();
+}
 function resetScene(u) {
+  pilotLab?.reset();
+  if (replay?.episode.pilotReplay) showRecorder(false);
   stateView?.stop();
   bookmarkTarget = null;
   memoryLab?.stop("Scene reset");
@@ -607,6 +632,11 @@ function stepAndRecord(u) {
         ? environment.frame().fastening
         : null,
     w = environment.step(u);
+  pilotLab?.tick(
+    controlMode === "teleop" &&
+      demonstrations?.mode === "pilot" &&
+      demonstrations.pilotMoving,
+  );
   return (
     recordingEpisode &&
       (recordingEpisode.frames.push({
@@ -761,6 +791,11 @@ function advanceControl() {
                 Number(element("joint" + m).value),
               ));
   let a = stepAndRecord(u);
+  if (controlMode === "teleop") {
+    demonstrations?.afterStep();
+    if (!running && demonstrations?.mode === "pilot")
+      previousCaptureTime = -Infinity;
+  }
   if (
     controlMode === "bookmark" &&
     bookmarkTarget &&
@@ -873,6 +908,29 @@ function updateStatus() {
       element("joint" + a) &&
         ((element("joint" + a).value = environment.q[a]),
         (element("jointValue" + a).textContent = environment.q[a].toFixed(3)));
+  if (environment.config.pilotChallenge && demonstrations?.mode === "pilot") {
+    const item = challenges.find(
+      (c) => c.id === environment.config.pilotChallenge,
+    );
+    if (item) {
+      element("phase").textContent = environment.terminated
+        ? environment.trial && !environment.trialMetrics().cleanSuccess
+          ? "Placement complete · check failed"
+          : "Challenge complete"
+        : item.name;
+      element("subphase").textContent = item.brief;
+    }
+  }
+  if (
+    environment.config.pilotTransfer &&
+    demonstrations?.mode === "pilot" &&
+    !pilotLab?.screen
+  ) {
+    const [title, detail] = transferFeedback(environment);
+    element("phase").textContent = title;
+    element("subphase").textContent = detail;
+  }
+
   if (environment.taskRunner) {
     let a = environment.taskRunner.snapshot();
     ((element("phase").textContent = a.stageName),
@@ -987,12 +1045,12 @@ function saveDownload(u, a, l = "application/octet-stream") {
     notifyStudio("Download prepared: " + a),
     setTimeout(() => URL.revokeObjectURL(v), 3e4));
 }
-function startReplay(u) {
+function startReplay(u, pilotEpisode) {
   memoryLab?.stop("Episode replay");
   memoryLab?.hide();
   if (recordingEpisode || training) return;
   running = !1;
-  let a = episodes[u];
+  let a = pilotEpisode ?? episodes[u];
   a &&
     (environment.reset(a.config),
     cameraRig?.beginEpisode(a.config?.cameras),
@@ -1004,6 +1062,12 @@ function startReplay(u) {
     (element("scrub").max = a.frames.length - 1),
     (element("scrub").value = 0),
     showReplayFrame(0));
+  if (pilotEpisode) {
+    showRecorder(true);
+    stressReplayTime = 0;
+    stressReplayPlaying = true;
+    pilotLab.timeline.update(0, true);
+  }
 }
 function updateReplayStatus(u, a) {
   studioFeedback?.refresh();
@@ -1080,6 +1144,8 @@ function showReplayFrame(u) {
       environment,
       Object.values(a._fastening ?? {}),
     );
+    if (replay.episode.pilotReplay)
+      pilotLab.timeline.update(u, stressReplayPlaying);
     (cameraRig?.showRecorded(a),
       updateReplayStatus(a, u),
       (element("phase").textContent = "Recorded replay \xB7 frame " + u),
@@ -1091,6 +1157,10 @@ function showReplayFrame(u) {
   ((stressReplayPlaying = !1), showReplayFrame(Number(element("scrub").value)));
 }),
   (element("exitReplay").onclick = () => {
+    if (replay?.episode.pilotReplay)
+      return resetPilotChallenge(
+        challenges.find((c) => c.id === replay.episode.config.pilotChallenge),
+      );
     ((element("replayRow").hidden = !0), resetScene());
   }),
   (element("recorderToggle").onclick = () =>
@@ -1131,6 +1201,12 @@ function showReplayFrame(u) {
   }),
   (element("run").onclick = () => {
     if (!training) {
+      if (demonstrations?.mode === "pilot" && !element("panel-demo").hidden) {
+        demonstrations.pause(
+          "Pilot pauses between moves. Choose a direction or gripper action.",
+        );
+        return;
+      }
       if (builder?.runAuthored()) return;
       ((replay ||
         environment.terminated ||
@@ -1145,6 +1221,13 @@ function showReplayFrame(u) {
     }
   }),
   (element("reset").onclick = () => {
+    if (environment.config.pilotChallenge && !training && !recordingEpisode)
+      return resetPilotChallenge(
+        challenges.find(
+          (item) => item.id === environment.config.pilotChallenge,
+        ),
+        pilotLab.options,
+      );
     builder?.resetAuthored() || ((batchRemaining = 0), resetScene());
   }));
 for (let u of ["robot", "scene", "object", "task"])
@@ -1535,6 +1618,8 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
       };
     },
     reset(u = {}) {
+      if (pilotLab?.screen)
+        throw Error("End the screen trial before resetting.");
       let a = [
           "transfer",
           "sort",
@@ -1582,6 +1667,8 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
       return (cameraRig?.refresh(), v);
     },
     step(u) {
+      if (pilotLab?.screen)
+        throw Error("External steps are disabled during a screen trial.");
       if (stateView?.active)
         throw Error("Reset before stepping the local simulator.");
       if (memoryLab?.active)
@@ -1830,6 +1917,7 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
     })),
   globalThis.ARMATURE_TEST ||
     ((demonstrations = createDemonstrationStudio({
+      getPilotLab: () => pilotLab,
       T: T,
       getEnv: () => environment,
       getState: () => ({
@@ -2067,6 +2155,7 @@ const drawWorkspace = globalThis.ARMATURE_TEST
 var previousFrameTime = performance.now(),
   previousCaptureTime = 0;
 function animate(u) {
+  pilotLab?.guard();
   studioFeedback?.refresh();
   requestAnimationFrame(animate);
   if (stateView?.active) {
@@ -2080,12 +2169,19 @@ function animate(u) {
     stressReplayPlaying && replay)
   ) {
     stressReplayTime += a;
-    let l = Math.floor(stressReplayTime * 10) % replay.episode.frames.length;
+    let l =
+      Math.floor(stressReplayTime * (replay.episode.pilotReplay ? 30 : 10)) %
+      replay.episode.frames.length;
     ((element("scrub").value = l), showReplayFrame(l));
   }
   if (running && !training) {
     stepAccumulator +=
-      a * (controlMode === "teleop" ? 1 : Number(element("speed").value));
+      a *
+      (controlMode === "teleop"
+        ? demonstrations?.pilotMoving
+          ? demonstrations.pilotRate
+          : 1
+        : Number(element("speed").value));
     let l = 8;
     for (; stepAccumulator >= CONTROL_DT && running && l-- > 0;)
       (advanceControl(), (stepAccumulator -= CONTROL_DT));
@@ -2101,6 +2197,13 @@ function animate(u) {
     u - previousCaptureTime > 160 &&
       !replay &&
       (captureCameras(!1), (previousCaptureTime = u)),
+    demonstrations?.mode === "pilot" &&
+      cameraRig &&
+      (pilotViews ??= createPilotViews())(
+        cameraRig.previewFrames,
+        environment.steps,
+        running,
+      ),
     lightingLab?.update(),
     workspaceComfort?.refreshPreview(),
     renderWorkspace(viewCamera));
@@ -2430,6 +2533,32 @@ if (!globalThis.ARMATURE_TEST) {
 
 if (!globalThis.ARMATURE_TEST) {
   installFastenerLab(T);
+  pilotLab = installPilotLab({
+    env: () => environment,
+    busy: () =>
+      !!(
+        running ||
+        replay ||
+        recordingEpisode ||
+        training ||
+        stateView?.active
+      ),
+    launch: resetPilotChallenge,
+    replay: (episode) => startReplay(null, episode),
+    toggle: () => {
+      if (!replay?.episode.pilotReplay) return;
+      stressReplayTime = replay.index / CONTROL_HZ;
+      stressReplayPlaying = !stressReplayPlaying;
+      pilotLab.timeline.update(replay.index, stressReplayPlaying);
+    },
+    save: saveDownload,
+    stop: () => demonstrations.pause("Pilot trial ended."),
+  });
+  const requestedExample = new URLSearchParams(location.search).get("example");
+  const challengeItem = challenges.find(
+    (item) => requestedExample === "pilot-" + item.id,
+  );
+  if (challengeItem) resetPilotChallenge(challengeItem);
   if (GRASP_CHALLENGE) {
     challenge = installGraspChallenge(builder);
     // Frame the pick and drop above the transport bar, clear of the inspector.

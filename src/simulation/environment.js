@@ -350,6 +350,7 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
         (this.stable = 0),
         (this.contacts = 0),
         (this.memorySuccess = !1),
+        (this.graspIndex = -1),
         (this.grasped = !1),
         (this.terminated = !1),
         (this.truncated = !1),
@@ -469,7 +470,10 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
                 .map((w) => (w.bi === x.body ? w.bj : w.bi)),
             ),
         );
-      this.grasped = this.objects.some((x) => l[0].has(x) && l[1].has(x));
+      this.graspIndex = this.objects.findIndex(
+        (x) => l[0].has(x) && l[1].has(x),
+      );
+      this.grasped = this.graspIndex >= 0;
       let v = this.distance();
       ((this.lastReward = 5 * (this.previousDistance - v) - 0.001),
         (this.previousDistance = v));

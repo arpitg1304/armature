@@ -43,6 +43,7 @@ jobs:
           CI: true
         run: |
           npm run test:contract
+          npm run test:pilot
           npm run test:bench
           npm run test:library
           npm run test:industrial

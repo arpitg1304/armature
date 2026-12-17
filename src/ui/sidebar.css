@@ -312,3 +312,517 @@
 #graspChallenge code {
   overflow-wrap: anywhere;
 }
+
+#pilot .pilotTitle,
+#pilot .pilotSteps,
+#pilot .pilotPad {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0;
+}
+#pilot .pilotTitle span {
+  color: #b4c7cd;
+  font-size: 13px;
+}
+#pilot .pilotSteps button {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 14px;
+}
+#pilot .pilotSteps [aria-pressed="true"] {
+  color: #c3ef74;
+  border-color: #95ba55;
+  background: #26372c;
+}
+#pilot .pilotPad {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#pilot .pilotRow {
+  display: grid;
+  grid-template-columns: minmax(68px, 1.5fr) 1fr 1fr minmax(62px, 1.4fr) 0.85fr;
+  align-items: center;
+  gap: 5px;
+}
+#pilot .pilotRow label {
+  margin: 0;
+  font:
+    bold 13px ui-monospace,
+    monospace;
+}
+#pilot .pilotRow output {
+  display: block;
+  margin-top: 3px;
+  color: #fff;
+  font-weight: 400;
+}
+#pilot .pilotRow button,
+#pilot .pilotRow input {
+  min-width: 0;
+  width: 100%;
+  padding: 0 3px;
+  height: 42px;
+  font-size: 14px;
+}
+#pilot .pilotRow input {
+  text-align: center;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+#pilot .pilotRow input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#pilot .pilotRow:nth-child(1) :is(label, [data-axis]) {
+  color: #ffc4a5;
+}
+#pilot .pilotRow:nth-child(2) :is(label, [data-axis]) {
+  color: #c3ef74;
+}
+#pilot .pilotRow:nth-child(3) :is(label, [data-axis]) {
+  color: #95d6ff;
+}
+#panel-demo .demoViews button[aria-pressed="true"] {
+  background: #c3ef74;
+  color: #142110;
+}
+#panel-demo .demoViews button[aria-pressed="false"] {
+  background: #20313f;
+  color: #c0d3df;
+}
+#panel-demo:has(#pilot:not([hidden])) .demoNotice {
+  min-height: 64px;
+  padding: 8px 10px;
+  margin: 0;
+  font-size: 13px;
+}
+#panel-demo:has(#pilot:not([hidden])) .demoViews {
+  margin-bottom: 10px;
+}
+#pilotStop {
+  margin-top: 12px;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) #run {
+  display: none;
+}
+
+.pilotLegend {
+  display: none;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .cameraFeeds {
+  width: clamp(128px, 19cqw, min(230px, 28cqh));
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden]))
+  .cameraFeeds:not(.previewsCollapsed)
+  .feed:not([hidden]) {
+  display: block;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .feed .pilotLegend {
+  display: block;
+  background: #14232d;
+  color: #d3e5f2;
+  font:
+    600 11px/22px ui-monospace,
+    monospace;
+  text-align: center;
+  white-space: pre;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden]))
+  .feed
+  .pilotLegend.stale {
+  color: #ffbe8a;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .feed span {
+  bottom: 26px;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) #cameraFeedsNote {
+  display: none;
+}
+
+@container workspace (width < 940px) {
+  body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .cameraFeeds {
+    width: clamp(122px, 19cqw, min(195px, calc(66cqh - 252px)));
+  }
+}
+@media (max-height: 750px) {
+  #pilot .pilotTitle,
+  #pilot .pilotSteps,
+  #pilot .pilotPad {
+    margin: 6px 0;
+  }
+  #pilot .pilotRow button,
+  #pilot .pilotRow input {
+    height: 37px;
+  }
+  #pilotStop {
+    margin-top: 6px;
+  }
+}
+
+#pilotLab {
+  display: none;
+}
+#panel-demo:has(#pilot:not([hidden])) .panelHeading > div:first-child {
+  display: none;
+}
+#panel-demo:has(#pilot:not([hidden])) #pilotLab {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 5px;
+}
+#pilotLab button {
+  font-size: 13px;
+  padding: 5px;
+  min-height: 34px;
+}
+#pilotLab #pilotChallenges {
+  border-color: #608595;
+  color: #c3e8f9;
+}
+#pilotDialog {
+  width: min(510px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  box-sizing: border-box;
+  background: #121e26;
+  color: #edf6fa;
+  border: 1px solid #405765;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 26px 96px #0009;
+}
+#pilotDialog::backdrop {
+  background: #030b129e;
+  backdrop-filter: blur(4px);
+}
+.pilotTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pilotTop small {
+  letter-spacing: 0.15em;
+  font-size: 11px;
+  color: #c3ef74;
+}
+#pilotDialog h2 {
+  margin: 2px 0 20px;
+  font-size: 25px;
+  letter-spacing: -0.04em;
+}
+#pilotDialog p {
+  color: #c1d2dd;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 14px 0;
+}
+#pilotDialog button {
+  padding: 9px 12px;
+  min-height: 39px;
+}
+#pilotDialog select {
+  width: 100%;
+  font-size: 14px;
+  padding: 10px;
+  margin-top: 6px;
+}
+#pilotDialog label {
+  font-size: 12px;
+  color: #a7bcc8;
+}
+#pilotDialog .pilotChoices,
+.pilotOptions,
+#pilotNumbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#pilotDialog .pilotChoices button {
+  text-align: left;
+  background: #1a2934;
+  color: #ecf5f7;
+  border: 1px solid #334959;
+}
+#pilotDialog .pilotChoices button:hover {
+  border-color: #94b8c9;
+}
+#pilotDialog .pilotChoices [aria-pressed="true"] {
+  background: #233528;
+  color: #c3ef74;
+  border-color: #97c85d;
+}
+.pilotChoices small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 4px;
+  color: #b1c6ce;
+}
+#pilotNumbers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0;
+}
+#pilotNumbers div {
+  padding: 12px 8px;
+  background: #1d2f3a;
+  color: #afc3ce;
+  font-size: 12px;
+  border-radius: 8px;
+}
+#pilotNumbers strong {
+  display: block;
+  color: #eef7fc;
+  font-size: 18px;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.screenTrial
+  :is(
+    #pilotChallenges,
+    #demoControlView,
+    #demoReviewView,
+    #findSettings,
+    #stressOpen,
+    #reset,
+    #recorder,
+    #tab-scene,
+    #tab-cameras,
+    #tab-advanced,
+    #tab-data,
+    #tab-lights,
+    #sidebarToggle,
+    #lightingOpen,
+    #count
+  ) {
+  display: none !important;
+}
+.screenTrial .controlNav [role="tablist"] {
+  display: none !important;
+}
+.screenTrial #pilotLab {
+  grid-template-columns: 1fr auto !important;
+}
+.screenTrial #pilotReport {
+  color: #ffcb97;
+}
+#pilotQuick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px 61px;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+#pilotQuick :is(input, button, select) {
+  height: 37px;
+  min-width: 0;
+  font-size: 13px;
+  padding: 4px 7px;
+}
+#pilotXYZ {
+  font-variant-numeric: tabular-nums;
+  border-color: #8aa66a;
+}
+#pilotXYZ:focus {
+  outline: 2px solid #bceb76;
+  outline-offset: 1px;
+}
+@media (max-height: 820px) {
+  #pilot .pilotTitle,
+  #pilot .pilotSteps,
+  #pilot .pilotPad {
+    margin: 5px 0;
+  }
+  #pilot .pilotRow :is(button, input),
+  #pilotStop,
+  #pilot .fieldPair button {
+    min-height: 34px;
+    height: 35px;
+  }
+  #pilotStop {
+    margin-top: 5px;
+  }
+}
+#pilotImport {
+  margin-top: 8px;
+}
+#pilotFileError {
+  color: #ffb095;
+}
+#pilotDialog #pilotNumbers div {
+  padding: 7px 9px;
+}
+#pilotNumbers div:nth-child(-n + 3) {
+  background: #233e3b;
+  color: #c6dfd5;
+}
+#pilotNumbers div:nth-child(-n + 3) strong {
+  color: #c3ef74;
+}
+#pilotNumbers strong {
+  font-size: 16px;
+  margin-top: 2px;
+}
+#pilotDialog:has(#pilotResults:not([hidden])) {
+  width: min(580px, 96vw);
+  padding: 16px;
+}
+#pilotDialog #pilotResults .fieldPair {
+  position: sticky;
+  bottom: 0;
+  background: #121e26;
+  padding: 5px 0;
+}
+#panel-demo:has(#pilotTimeline:not([hidden]))
+  :is(#pilot, .demoNotice, .demoViews, .panelHeading) {
+  display: none !important;
+}
+#pilotTimeline .pilotTop {
+  font-size: 18px;
+  margin: 12px 0;
+}
+#pilotTimeline p {
+  color: #a3b9c5;
+  font-size: 13px;
+}
+#pilotEvents button {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  text-align: left;
+  align-items: center;
+  width: 100%;
+  margin: 6px 0;
+  min-height: 36px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #aebfc8;
+}
+#pilotEvents strong {
+  text-transform: capitalize;
+  color: #e1ecf1;
+}
+#pilotEvents
+  :is(
+    [data-event="drop"],
+    [data-event="missed grasp"],
+    [data-event="contact loss"]
+  )
+  strong {
+  color: #ffac94;
+}
+#pilotEvents [data-event="recovery"] strong {
+  color: #bfea73;
+}
+#pilotEvents [aria-current="true"] {
+  border-color: #bfea73;
+  background: #254036;
+}
+#pilotXYZ {
+  color: #edf6fa;
+  background: #16242e;
+  border-radius: 7px;
+  border: 1px solid #70925a;
+}
+#pilotXYZ::placeholder {
+  color: #b9cbd5;
+}
+body:has(#pilotTimeline:not([hidden]))
+  #recorder
+  :is(#recorderToggle, .recordHead, .recordGrid, .recordFoot) {
+  display: none;
+}
+body:has(#pilotTimeline:not([hidden])) #recorderBody {
+  display: block;
+}
+#pilot:has(#pilotConsole:not([hidden]))
+  :is(.pilotPad, .pilotSteps, .pilotJawButtons) {
+  display: none;
+}
+#pilotConsoleToggle {
+  font-size: 13px;
+  color: #c1ef79;
+  padding: 4px 8px;
+  min-height: 28px;
+  height: 28px;
+}
+#pilotConsole {
+  margin: 8px 0;
+  padding: 11px;
+  background: #11222c;
+  border: 1px solid #385462;
+  border-radius: 10px;
+}
+#pilotProgress {
+  color: #c1ef79;
+  font: 12px monospace;
+}
+#pilotPose {
+  white-space: pre;
+  font: 13px/1.5 monospace;
+  color: #aed5eb;
+  margin: 6px 0;
+}
+#pilotProgram {
+  width: 100%;
+  height: clamp(88px, 20vh, 220px);
+  resize: vertical;
+  padding: 10px;
+  background: #09151d;
+  color: #e7f5fb;
+  font: 14px/1.45 monospace;
+  border: 1px solid #425d6a;
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+#pilotProgram:focus {
+  outline: 2px solid #c1ef79;
+}
+#pilotProgram:disabled {
+  opacity: 0.8;
+}
+#pilotConsole .pilotHint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #bacdd8;
+  margin: 4px 0 8px;
+}
+#pilotExecute {
+  min-height: 34px;
+  font-size: 13px;
+}
+@media (max-height: 800px) {
+  #pilotProgram {
+    height: 95px;
+  }
+  #pilotConsole {
+    margin: 5px 0;
+    padding: 7px;
+  }
+  #pilotPose {
+    font-size: 12px;
+    margin: 3px 0;
+  }
+}
+
+#pilot:has(#pilotConsole:not([hidden])) #pilotStop {
+  position: sticky;
+  bottom: 0;
+  margin-top: 4px;
+  z-index: 2;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick {
+  grid-template-columns: 1fr auto;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick :is(input, button) {
+  display: none;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick:before {
+  content: "Simulation speed";
+  font-size: 13px;
+  color: #b2c8d6;
+  align-self: center;
+}
+#pilot:has(#pilotConsole:not([hidden])) #pilotQuick select {
+  width: 72px;
+}

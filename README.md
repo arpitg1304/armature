@@ -4,6 +4,7 @@ Your coding agent can build a workcell, run the robot on a copy and use the firs
 
 <p align="center">
   <a href="https://arpitg1304.github.io/armature/"><strong>Open Studio</strong></a> &nbsp;·&nbsp;
+  <a href="https://arpitg1304.github.io/armature/skydive/"><strong>Watch Skydive drive the arm</strong></a> &nbsp;·&nbsp;
   <a href="#what-makes-armature-agent-native">Why agent-native?</a> &nbsp;·&nbsp;
   <a href="https://arpitg1304.github.io/armature/?example=missed-grasp">Fix a missed grasp</a> &nbsp;·&nbsp;
   <a href="#work-with-an-agent">Connect your agent</a> &nbsp;·&nbsp;
@@ -117,6 +118,7 @@ Download the project JSON and open it through **Setup → Composer → Open proj
 | To explore | Start here |
 | --- | --- |
 | Layout and clearance | Browse [191 parts and fixtures](docs/agent-authoring.md#search-and-place-library-objects), import a mesh or [machine a pocket array](docs/agent-authoring.md#machined-fixtures-and-array-loading). |
+| Screen-based control | Open **Teach → Pilot → Challenges**. Try [six exercises](docs/pilot.md) with a human or computer-use agent, replay the attempt and export its measured results. |
 | Demonstrations | Use **Teach** for manual control. Record an episode, scrub the replay and [check the exported dataset](docs/validation.md#independent-dataset-checks). |
 | Failure analysis | Reproduce [a missed grasp](docs/examples.md#try-a-reproducible-failure-first), inspect the first failed check and compare a repair across seeds. |
 | Perception | Calibrate [project cameras](docs/agent-authoring.md#save-and-edit-camera-calibration) or try [a pick with RGB-D alone](docs/examples.md#pick-a-block-with-rgb-d-alone). |
