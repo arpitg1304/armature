@@ -15,7 +15,8 @@ import { createWorkspaceComfort } from "./ui/workspace-comfort.js";
 import { createStudioFeedback, notifyStudio } from "./ui/studio-feedback.js";
 import { createRobotBookmarks } from "./ui/bookmarks.js";
 import { createViewPresets } from "./ui/view-presets.js";
-import { MEMORY_ENABLED } from "./features.js";
+import { installGraspChallenge } from "./ui/grasp-challenge.js";
+import { MEMORY_ENABLED, GRASP_CHALLENGE } from "./features.js";
 import { createMemoryLab } from "./memory/lab.js";
 import { syncControlSummary } from "./ui/tabs.js";
 import { RobotEnvironment, seededRandom } from "./simulation/environment.js";
@@ -183,6 +184,7 @@ var objectVisuals = [],
   cameraRig = null,
   demonstrations = null,
   builder = null,
+  challenge = null,
   fixtureVisuals = [],
   overheadCamera = new T.PerspectiveCamera(42, 4 / 3, 0.01, 20);
 (overheadCamera.position.set(0.02, 1.3, 0.025),
@@ -1951,6 +1953,7 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
     (window.armature.demonstrations = demonstrations)),
   globalThis.ARMATURE_TEST ||
     ((builder = createSceneBuilder({
+      temporary: GRASP_CHALLENGE,
       T: T,
       scene: scene,
       camera: viewCamera,
@@ -2088,6 +2091,7 @@ function animate(u) {
       (advanceControl(), (stepAccumulator -= CONTROL_DT));
   }
   builder?.update(a);
+  challenge?.update(environment, running);
   (cinemaMode && ((cameraAzimuth += a * 0.08), updateViewCamera()),
     (ghostOverlay.visible =
       element("ghost").checked && !replay && !memoryLab?.frame()?.coversClosed),
@@ -2426,6 +2430,15 @@ if (!globalThis.ARMATURE_TEST) {
 
 if (!globalThis.ARMATURE_TEST) {
   installFastenerLab(T);
+  if (GRASP_CHALLENGE) {
+    challenge = installGraspChallenge(builder);
+    // Frame the pick and drop above the transport bar, clear of the inspector.
+    cameraTarget.set(0.12, -0.085, -0.14);
+    cameraDistance = 1.45;
+    cameraInclination = 0.98;
+    cameraAzimuth = 1.04;
+    updateViewCamera();
+  }
   element("openDrive").onclick = async () => {
     const button = element("openDrive");
     button.disabled = true;

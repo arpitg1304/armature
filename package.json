@@ -29,6 +29,7 @@
     "test:industrial": "node tests/industrial.mjs",
     "test:library": "node tests/library.mjs && node tests/library-browser.mjs",
     "test:contract": "node tests/authoring-contract.mjs",
+    "test:bench": "node benchmarks/test.mjs && node tests/bench-browser.mjs",
     "test:inspector": "node tests/inspector.mjs",
     "studio:login": "node scripts/studio.mjs codex --login",
     "studio": "npm run build && node scripts/studio.mjs",

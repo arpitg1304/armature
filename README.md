@@ -1,10 +1,11 @@
 <h1 align="center">ARMATURE</h1>
 <p align="center"><strong>An agent-native robotics simulator that runs in your browser.</strong><br>
-Give your coding agent a robot and a task. Watch it run, inspect the first failure and test a fix on a copy.</p>
+Your coding agent can build a workcell, run the robot on a copy and use the first failed check to test a repair.</p>
 
 <p align="center">
   <a href="https://arpitg1304.github.io/armature/"><strong>Open Studio</strong></a> &nbsp;·&nbsp;
-  <a href="#fix-a-missed-grasp">Fix a missed grasp</a> &nbsp;·&nbsp;
+  <a href="#what-makes-armature-agent-native">Why agent-native?</a> &nbsp;·&nbsp;
+  <a href="https://arpitg1304.github.io/armature/?example=missed-grasp">Fix a missed grasp</a> &nbsp;·&nbsp;
   <a href="#work-with-an-agent">Connect your agent</a> &nbsp;·&nbsp;
   <a href="docs/examples.md">Example prompts</a> &nbsp;·&nbsp;
   <a href="docs/README.md">Documentation</a> &nbsp;·&nbsp;
@@ -14,6 +15,21 @@ Give your coding agent a robot and a task. Watch it run, inspect the first failu
 ![Franka Panda collects a powered driver, tightens four captive M10 bolts diagonally and returns the tool to its dock. Each bolt has its own progress indicator.](docs/media/fastening.gif)
 
 *Four bolts, one driver, eleven stages. Panda picks up the tool, seats each bolt and returns it to the dock. [M10 project](examples/fasten-bolt.json) · 1,306 simulation ticks · 5× playback.*
+
+## What makes Armature agent-native?
+
+**The project is data the agent can read and edit.** The scene, task stages and success checks share a versioned JSON format across Studio and the [headless runner](docs/agent-authoring.md#headless-interface). A local coding agent can work through [six Studio tools](docs/agent-authoring.md#shared-studio-tools), also available over MCP.
+
+| What the agent does | What you can inspect |
+| --- | --- |
+| Reads the current revision and searches for parts that fit the gripper | Object IDs, dimensions and camera calibration |
+| Validates a proposed edit against that revision | A 3D preview, field changes and layout warnings |
+| Runs a disposable copy and investigates a failure | The failed check, its simulation tick and recorded measurements |
+| Proposes a Python policy change and compares it with the starter | A code diff, paired development results and an optional blind score |
+
+You approve edits and runs separately. During a trial, the simulator executes the scripted stages or the approved policy. The agent can use the resulting evidence to decide what to try next.
+
+[Try a failed grasp in your browser](https://arpitg1304.github.io/armature/?example=missed-grasp) · [Connect a local coding agent](#work-with-an-agent) · [Set up Python policy trials](docs/agent-authoring.md#run-a-python-policy-in-studio)
 
 ## Try an industrial workcell
 
@@ -29,9 +45,11 @@ The [fastening skill](docs/agent-authoring.md#robot-fastening) counts spindle ro
 
 **The layout passes. The grasp fails at tick 31.** Can you get both fingers onto the cube without moving it or relaxing the contact check?
 
-1. Save [missed-grasp.json](https://raw.githubusercontent.com/arpitg1304/armature/main/examples/missed-grasp.json) to your computer. In [Studio](https://arpitg1304.github.io/armature/), choose **Setup → Composer → Open project** and select the file.
-2. In **Task builder**, choose **Resume** or **Run task**. Watch the first stage and read the failed check.
-3. Expand **Pick & place** if needed. Select **Grasp**, change **Timeout** from **1** to **10** seconds, choose **Apply stage**, then run again. The reference run finishes all six stages in **533 ticks**.
+1. [Open the challenge](https://arpitg1304.github.io/armature/?example=missed-grasp) and choose **Run challenge**. Watch the gripper and read the first failed check.
+2. Choose **Change timeout from 1 to 10 s**, then **Run again**. The reference run finishes all six stages in **533 ticks**.
+3. Choose **Undo** to reproduce the failure or **Export project** to keep the repair. Practice leaves your saved draft untouched.
+
+Offline, append `?example=missed-grasp` to the standalone HTML address. You can also open [the project file](examples/missed-grasp.json) through **Setup → Composer → Open project** and edit the **Grasp** timeout in **Task builder**.
 
 With a [local agent session](#work-with-an-agent), open the original [project](examples/missed-grasp.json) and ask your agent to find the repair.
 
@@ -47,7 +65,7 @@ Use [Codex in Studio or Claude Code in a terminal](#work-with-an-agent). The cli
 
 ![A user types a request in Studio's Agent workspace. Studio previews two cubes, matching zones and a 12-stage task. The user reviews the sequence, applies the edit and runs the Panda.](docs/media/authoring.gif)
 
-**The scene and the task are both editable by an agent.** Your coding agent can inspect the current project, search for parts, propose an edit and test a copy. You review the 3D changes and the sequence before applying them. If a grasp fails, the agent can read the failed check and simulation tick, change one parameter and try again.
+The proposal adds two cubes, two matching zones and a 12-stage sequence. Review the changes before applying them.
 
 ## Give the same robot a Python policy
 
@@ -113,6 +131,10 @@ node -p 'require("./dist/fastening-run.json").result.checks'
 ```
 
 The [headless runner](docs/agent-authoring.md#headless-interface) reports the parked driver and six turns at each seat. The JSON also includes stage events, diagnostics and a run manifest. Studio and Node share the [project schema and capability catalog](docs/agent-authoring.md#read-and-validate-v1).
+
+## Can one policy handle different part sizes?
+
+The [mixed-width benchmark](benchmarks/README.md) generates four public Panda workcells with two to five cubes. The same policy must place and release every cube. Open a generated project in Studio to inspect its geometry, then score the Python policy with `rah bench run` in a matching Robotics Agent Harness checkout. The first track uses a noisy tracker and allows no resets.
 
 ## Choose a simulation path
 

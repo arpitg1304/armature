@@ -256,3 +256,59 @@
 #controlPanel #composerPresets > button:last-child {
   margin-top: 14px;
 }
+
+#graspChallenge {
+  background: linear-gradient(125deg, #22352e, #16252b);
+  border: 1px solid #476552;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#graspChallenge header,
+#graspChallenge .practiceActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#graspChallenge header {
+  color: #c3ec80;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#graspChallenge header button {
+  background: transparent;
+  border: none;
+  padding: 2px;
+  font-size: 12px;
+  color: #bccbd1;
+}
+#graspChallenge h3 {
+  margin: 6px 0 0;
+  font-size: 18px;
+}
+#graspChallenge p {
+  margin: 5px 0 12px;
+  color: #d0dedd;
+}
+#graspChallenge .primary {
+  flex: 1;
+  background: #c3ec80;
+  color: #172411;
+}
+#graspChallenge summary {
+  cursor: pointer;
+  margin-top: 9px;
+}
+#graspChallenge blockquote {
+  margin: 0;
+  border-left: 2px solid #c3ec80;
+  padding-left: 10px;
+}
+#graspChallenge code {
+  overflow-wrap: anywhere;
+}
