@@ -312,3 +312,83 @@
 #graspChallenge code {
   overflow-wrap: anywhere;
 }
+
+#pilot .pilotTitle,
+#pilot .pilotPose,
+#pilot .pilotSteps,
+#pilot .pilotPad {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0;
+}
+#pilot .pilotTitle span {
+  color: #b4c7cd;
+  font-size: 13px;
+}
+#pilot .pilotPose {
+  padding: 10px;
+  background: #0c151c;
+  border: 1px solid #344650;
+  border-radius: 8px;
+  font:
+    13px ui-monospace,
+    monospace;
+  color: #a2bdc9;
+}
+#pilot output {
+  color: #eef6fa;
+}
+#pilot .pilotSteps button {
+  flex: 1;
+}
+#pilot .pilotSteps [aria-pressed="true"] {
+  color: #c3ef74;
+  border-color: #95ba55;
+  background: #26372c;
+}
+#pilot .pilotPad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 12px;
+  background: #14232d;
+  border: 1px solid #304552;
+  border-radius: 12px;
+}
+#pilot .pilotPad button {
+  min-height: 46px;
+  font-weight: 650;
+}
+#pilot .pilotPad [data-axis="2"] {
+  color: #95d6ff;
+}
+#pilot .pilotPad [data-axis="1"] {
+  color: #c3ef74;
+}
+#pilot .pilotPad [data-axis="0"] {
+  color: #ffc4a5;
+}
+#panel-demo .demoViews button[aria-pressed="true"] {
+  background: #c3ef74;
+  color: #142110;
+}
+#panel-demo .demoViews button[aria-pressed="false"] {
+  background: #20313f;
+  color: #c0d3df;
+}
+#panel-demo:has(#pilot:not([hidden])) .demoNotice {
+  min-height: 64px;
+  padding: 8px 10px;
+  margin: 0;
+  font-size: 13px;
+}
+#panel-demo:has(#pilot:not([hidden])) .demoViews {
+  margin-bottom: 10px;
+}
+#pilotStop {
+  margin-top: 12px;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) #run {
+  display: none;
+}

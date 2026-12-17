@@ -462,6 +462,30 @@ function switchRobot(u) {
       "Dataset capture \xB7 " + environment.model.label));
 }
 var stateView;
+function resetPilotTransfer() {
+  element("task").value = "transfer";
+  resetScene({
+    pilotTransfer: true,
+    task: "transfer",
+    robotId: "panda",
+    object: "blocks",
+    objectCount: 1,
+    randomize: false,
+    spawnPositions: [[0.02, 0.021, 0]],
+    goalPositions: [[0.19, 0.021, 0]],
+  });
+  if (document.body.classList.contains("sidebarHidden"))
+    element("sidebarToggle").click();
+  element("tab-demo").click();
+  element("pilotView").click();
+  element("demoMessage").textContent =
+    "Move the cube onto the square and release it. Each click moves one step.";
+  cameraTarget.set(0.08, 0.13, -0.045);
+  cameraDistance = 1.2;
+  cameraInclination = 1.02;
+  cameraAzimuth = 1.42;
+  updateViewCamera();
+}
 function resetScene(u) {
   stateView?.stop();
   bookmarkTarget = null;
@@ -761,6 +785,7 @@ function advanceControl() {
                 Number(element("joint" + m).value),
               ));
   let a = stepAndRecord(u);
+  if (controlMode === "teleop") demonstrations?.afterStep();
   if (
     controlMode === "bookmark" &&
     bookmarkTarget &&
@@ -1131,6 +1156,12 @@ function showReplayFrame(u) {
   }),
   (element("run").onclick = () => {
     if (!training) {
+      if (demonstrations?.mode === "pilot" && !element("panel-demo").hidden) {
+        demonstrations.pause(
+          "Pilot pauses between moves. Choose a direction or gripper action.",
+        );
+        return;
+      }
       if (builder?.runAuthored()) return;
       ((replay ||
         environment.terminated ||
@@ -1145,6 +1176,8 @@ function showReplayFrame(u) {
     }
   }),
   (element("reset").onclick = () => {
+    if (environment.config.pilotTransfer && !training && !recordingEpisode)
+      return resetPilotTransfer();
     builder?.resetAuthored() || ((batchRemaining = 0), resetScene());
   }));
 for (let u of ["robot", "scene", "object", "task"])
@@ -2430,6 +2463,8 @@ if (!globalThis.ARMATURE_TEST) {
 
 if (!globalThis.ARMATURE_TEST) {
   installFastenerLab(T);
+  if (new URLSearchParams(location.search).get("example") === "pilot-transfer")
+    resetPilotTransfer();
   if (GRASP_CHALLENGE) {
     challenge = installGraspChallenge(builder);
     // Frame the pick and drop above the transport bar, clear of the inspector.

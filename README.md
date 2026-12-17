@@ -117,6 +117,7 @@ Download the project JSON and open it through **Setup → Composer → Open proj
 | To explore | Start here |
 | --- | --- |
 | Layout and clearance | Browse [191 parts and fixtures](docs/agent-authoring.md#search-and-place-library-objects), import a mesh or [machine a pocket array](docs/agent-authoring.md#machined-fixtures-and-array-loading). |
+| Manual operation | Use **Teach → Pilot** to move one step at a time. Try the [single-cube exercise](docs/pilot.md) with on-screen controls. |
 | Demonstrations | Use **Teach** for manual control. Record an episode, scrub the replay and [check the exported dataset](docs/validation.md#independent-dataset-checks). |
 | Failure analysis | Reproduce [a missed grasp](docs/examples.md#try-a-reproducible-failure-first), inspect the first failed check and compare a repair across seeds. |
 | Perception | Calibrate [project cameras](docs/agent-authoring.md#save-and-edit-camera-calibration) or try [a pick with RGB-D alone](docs/examples.md#pick-a-block-with-rgb-d-alone). |

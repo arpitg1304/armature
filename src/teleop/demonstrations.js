@@ -1,3 +1,4 @@
+import { createPilot } from "./pilot.js";
 import {
   defaultReview,
   validateSegment,
@@ -78,7 +79,7 @@ function createDemonstrationStudio({
     Se = () => t().mode === "teleop",
     rt = () => !t().recording && !t().running && !t().replay;
   y.innerHTML = `<div class="panelHeading"><div><span class="sectionKicker">DEMONSTRATION EDITION</span><h2>Teach by doing</h2></div></div>
- <div class="demoViews" role="group" aria-label="Demonstration view"><button id="demoControlView" aria-pressed="true">Control</button><button id="demoReviewView" aria-pressed="false">Review <span id="demoReviewCount">0</span></button></div>
+ <div class="demoViews" role="group" aria-label="Demonstration view"><button id="demoControlView" aria-pressed="true">Control</button><button id="pilotView" aria-pressed="false">Pilot</button><button id="demoReviewView" aria-pressed="false">Review <span id="demoReviewCount">0</span></button></div>
  <p id="demoMessage" class="demoNotice" role="status" aria-live="polite">Take control to move the gripper. Record when ready.</p>
  <div id="demoControlBody"><div class="demoState"><strong id="demoStateTitle">Scripted controller</strong><span id="demoStateDetail">30 Hz control</span></div>
  <div class="fieldPair"><button id="demoTakeover" class="primary">Take control</button><button id="demoPause" class="demoStop">Pause \xB7 Esc</button></div>
@@ -123,6 +124,16 @@ function createDemonstrationStudio({
  <div class="fieldPair"><label for="demoMarkerType">Event<select id="demoMarkerType">${C3.map((Y) => `<option>${Y}</option>`).join("")}</select></label><label for="demoMarkerNote">Marker note<input id="demoMarkerNote" type="text" maxlength="120"></label></div><button id="demoMark" class="wide">Add marker at this frame</button><div id="demoMarkers"></div>
  <label class="settingRow" for="demoIncluded">Include selection in curated export<input id="demoIncluded" type="checkbox"></label></fieldset>
  <div class="captureCard"><p id="demoExportCount">0 selections ready</p><button id="demoExport" class="wide primary" disabled>Download curated dataset</button><button id="demoAnnotations" class="wide" disabled>Download review notes</button><p class="note">Original frames are retained. Trims preserve source frame references; human labels never replace simulator success flags. Selections with different image/object shapes export as separate datasets.</p></div></div>`;
+  const pilot = createPilot({
+    panel: y,
+    env: e,
+    state: t,
+    start: fe,
+    pause: Kt,
+    message: tt,
+    grip: (open) => Me(open),
+  });
+  X("pilotView").onclick = () => Oe("pilot");
   function tt(Y) {
     X("demoMessage").textContent = Y;
   }
@@ -168,6 +179,7 @@ function createDemonstrationStudio({
     (O?.clear(), L.clear(), (g = null), (q = null), ($ = !1));
   }
   function Kt(Y = "Paused. Take control to continue.") {
+    pilot.cancel();
     (De(), i(), (ee = !1), Nt(), tt(Y), at());
   }
   function fe() {
@@ -192,6 +204,21 @@ function createDemonstrationStudio({
       at());
   }
   function Oe(Y) {
+    if (D === "pilot" || Y === "pilot") {
+      if (Y === "pilot" && (t().training || t().replay))
+        return tt("Exit training or replay first.");
+      Kt(
+        Y === "pilot"
+          ? "Choose a step and click a direction. Motion pauses after each move."
+          : "Paused. Take control to continue.",
+      );
+    }
+    displayView(Y);
+  }
+  function displayView(Y) {
+    pilot.root.hidden = Y !== "pilot";
+    X("pilotView").setAttribute("aria-pressed", String(Y === "pilot"));
+    pilot.refresh();
     if (
       ((D = Y),
       (X("demoControlBody").hidden = Y !== "control"),
@@ -544,12 +571,15 @@ function createDemonstrationStudio({
   function Ce() {
     let Y = e();
     F || Nt();
-    let ze = Ke(),
-      Ge = Number(X("demoSpeed").value) * (ze.fine ? 0.25 : 1),
+    let ze = D === "pilot" ? pilot.input() : Ke(),
+      Ge =
+        D === "pilot"
+          ? 0.06
+          : Number(X("demoSpeed").value) * (ze.fine ? 0.25 : 1),
       st = 0.55 * (Number(X("demoSpeed").value) / 0.05) * (ze.fine ? 0.25 : 1),
       it = new s.Vector3(...ze.translation).multiplyScalar(Ge / 30),
       lt = new s.Vector3(...ze.rotation).multiplyScalar(st / 30);
-    X("demoFrame").value === "tool" && it.applyQuaternion(T);
+    D !== "pilot" && X("demoFrame").value === "tool" && it.applyQuaternion(T);
     let xt = F.clone().add(it),
       Xt = new s.Quaternion().setFromEuler(
         new s.Euler(lt.x, lt.y, lt.z, "XYZ"),
@@ -591,7 +621,7 @@ function createDemonstrationStudio({
         device: ze.device,
         ...(ze.device === "phone" ? { phone: O?.metadata() } : {}),
         enabled: ze.enabled,
-        axes: X("demoFrame").value,
+        axes: D === "pilot" ? "world" : X("demoFrame").value,
         translationVelocity: ze.translation.map((Zn) => Zn * Ge),
         rotationVelocity: ze.rotation.map((Zn) => Zn * st),
         requestedTCP: F.toArray(),
@@ -1031,6 +1061,16 @@ function createDemonstrationStudio({
   let R = 0,
     be = !1;
   function nt(Y) {
+    if (D === "pilot") {
+      if (y.hidden) {
+        if (pilot.moving && Se()) Kt("Left Pilot. Motion paused.");
+        pilot.cancel();
+        displayView("control");
+      }
+      if (pilot.moving && (!Se() || !t().running || y.hidden))
+        Kt("Motion interrupted.");
+      if (R + Y > 0.12) pilot.refresh();
+    }
     let ze = t();
     if (
       (be &&
@@ -1065,11 +1105,13 @@ function createDemonstrationStudio({
     at(),
     {
       action: Ce,
+      afterStep: () => pilot.afterStep(E),
       annotateFrame: _e,
       refresh: at,
       update: nt,
       reanchor: Nt,
       reset: () => {
+        pilot.cancel();
         (De(),
           (be = !1),
           (F = null),
