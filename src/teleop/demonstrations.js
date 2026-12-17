@@ -34,6 +34,7 @@ var up = (s) => JSON.parse(JSON.stringify(s)),
     "other",
   ];
 function createDemonstrationStudio({
+  getPilotLab,
   T: s,
   getEnv: e,
   getState: t,
@@ -125,13 +126,17 @@ function createDemonstrationStudio({
  <label class="settingRow" for="demoIncluded">Include selection in curated export<input id="demoIncluded" type="checkbox"></label></fieldset>
  <div class="captureCard"><p id="demoExportCount">0 selections ready</p><button id="demoExport" class="wide primary" disabled>Download curated dataset</button><button id="demoAnnotations" class="wide" disabled>Download review notes</button><p class="note">Original frames are retained. Trims preserve source frame references; human labels never replace simulator success flags. Selections with different image/object shapes export as separate datasets.</p></div></div>`;
   const pilot = createPilot({
+    getPilotLab,
     panel: y,
     env: e,
     state: t,
     start: fe,
     pause: Kt,
     message: tt,
-    grip: (open) => Me(open),
+    grip: (open) => {
+      if (!open && e().config.pilotChallenge === "peg") C = 0.025;
+      else Me(open);
+    },
   });
   X("pilotView").onclick = () => Oe("pilot");
   function tt(Y) {
@@ -1105,6 +1110,9 @@ function createDemonstrationStudio({
     at(),
     {
       action: Ce,
+      get pilotMoving() {
+        return pilot.moving;
+      },
       afterStep: () => pilot.afterStep(E),
       annotateFrame: _e,
       refresh: at,

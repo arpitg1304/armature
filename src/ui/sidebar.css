@@ -461,3 +461,150 @@ body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) #cameraFeedsNote {
     margin-top: 6px;
   }
 }
+
+#pilotLab {
+  display: none;
+}
+#panel-demo:has(#pilot:not([hidden])) .panelHeading > div:first-child {
+  display: none;
+}
+#panel-demo:has(#pilot:not([hidden])) #pilotLab {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1.2fr auto;
+  gap: 5px;
+}
+#pilotLab button {
+  font-size: 13px;
+  padding: 5px;
+  min-height: 34px;
+}
+#pilotLab #pilotChallenges {
+  border-color: #608595;
+  color: #c3e8f9;
+}
+#pilotDialog {
+  width: min(510px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  box-sizing: border-box;
+  background: #121e26;
+  color: #edf6fa;
+  border: 1px solid #405765;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 26px 96px #0009;
+}
+#pilotDialog::backdrop {
+  background: #030b129e;
+  backdrop-filter: blur(4px);
+}
+.pilotTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pilotTop small {
+  letter-spacing: 0.15em;
+  font-size: 11px;
+  color: #c3ef74;
+}
+#pilotDialog h2 {
+  margin: 2px 0 20px;
+  font-size: 25px;
+  letter-spacing: -0.04em;
+}
+#pilotDialog p {
+  color: #c1d2dd;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 14px 0;
+}
+#pilotDialog button {
+  padding: 9px 12px;
+  min-height: 39px;
+}
+#pilotDialog select {
+  width: 100%;
+  font-size: 14px;
+  padding: 10px;
+  margin-top: 6px;
+}
+#pilotDialog label {
+  font-size: 12px;
+  color: #a7bcc8;
+}
+#pilotDialog .pilotChoices,
+.pilotOptions,
+#pilotNumbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#pilotDialog .pilotChoices button {
+  text-align: left;
+  background: #1a2934;
+  color: #ecf5f7;
+  border: 1px solid #334959;
+}
+#pilotDialog .pilotChoices button:hover {
+  border-color: #94b8c9;
+}
+#pilotDialog .pilotChoices [aria-pressed="true"] {
+  background: #233528;
+  color: #c3ef74;
+  border-color: #97c85d;
+}
+.pilotChoices small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 4px;
+  color: #b1c6ce;
+}
+#pilotNumbers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0;
+}
+#pilotNumbers div {
+  padding: 12px 8px;
+  background: #1d2f3a;
+  color: #afc3ce;
+  font-size: 12px;
+  border-radius: 8px;
+}
+#pilotNumbers strong {
+  display: block;
+  color: #eef7fc;
+  font-size: 18px;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.screenTrial
+  :is(
+    #pilotChallenges,
+    #demoControlView,
+    #demoReviewView,
+    #findSettings,
+    #stressOpen,
+    #reset,
+    #recorder,
+    #tab-scene,
+    #tab-cameras,
+    #tab-advanced,
+    #tab-data,
+    #tab-lights,
+    #sidebarToggle,
+    #lightingOpen,
+    #count
+  ) {
+  display: none !important;
+}
+.screenTrial .controlNav [role="tablist"] {
+  display: none !important;
+}
+.screenTrial #pilotLab {
+  grid-template-columns: 1fr auto !important;
+}
+.screenTrial #pilotReport {
+  color: #ffcb97;
+}

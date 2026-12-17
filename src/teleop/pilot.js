@@ -1,5 +1,6 @@
 // One command at a time. The regular Teach controller still owns IK and limits.
 export function createPilot({
+  getPilotLab,
   panel,
   env,
   state,
@@ -66,7 +67,11 @@ export function createPilot({
       : "No bilateral grasp";
     const current = state();
     const blocked =
-      current.training || current.replay || robot.terminated || robot.truncated;
+      getPilotLab()?.closed ||
+      current.training ||
+      current.replay ||
+      robot.terminated ||
+      robot.truncated;
     const status =
       robot.terminated || robot.truncated
         ? "Finished"
@@ -75,7 +80,8 @@ export function createPilot({
           : current.running
             ? "Moving"
             : "Paused";
-    if (robot.terminated || robot.truncated) endedAt ??= performance.now();
+    if (getPilotLab()?.closed || robot.terminated || robot.truncated)
+      endedAt ??= performance.now();
     const seconds = ((endedAt ?? performance.now()) - startedAt) / 1000;
     root.querySelector("#pilotState").textContent = commandCount
       ? `${commandCount} cmd · ${seconds.toFixed(1)} s · ${status}`
@@ -86,18 +92,25 @@ export function createPilot({
   for (const button of commands)
     button.onclick = () => {
       const { axis, sign, grip: jaw } = button.dataset;
-      move(Number(axis), jaw ? 0 : Number(sign) * distance, jaw);
+      move(Number(axis), jaw ? 0 : Number(sign) * distance, jaw, "button");
     };
   root.querySelectorAll("form").forEach((form, axis) => {
     form.onsubmit = (event) => {
       event.preventDefault();
       const field = form.querySelector("input");
       const delta = field.valueAsNumber - env().tcp().toArray()[axis] * 1000;
-      if (move(axis, delta)) field.value = "";
+      if (move(axis, delta, null, "destination")) field.value = "";
     };
   });
-  function move(axis, delta, jaw) {
-    if (motion || state().running || panel.hidden || root.hidden) return false;
+  function move(axis, delta, jaw, source) {
+    if (
+      getPilotLab()?.closed ||
+      motion ||
+      state().running ||
+      panel.hidden ||
+      root.hidden
+    )
+      return false;
     if (!Number.isFinite(delta) || Math.abs(delta) > 400) {
       message("Choose a destination within 400 mm of the current position.");
       return false;
@@ -117,9 +130,28 @@ export function createPilot({
         sign: Math.sign(delta),
         jaw,
         carrying: env().grasped,
+        ramp:
+          env().config.pilotChallenge === "peg" && env().grasped
+            ? Math.max(
+                12,
+                Math.ceil(Math.abs(delta) / (axis === 1 && delta < 0 ? 1 : 2)),
+              )
+            : 0,
+        distance: Math.abs(delta),
         remaining: Math.abs(delta),
         ticks: 0,
       };
+      getPilotLab()?.begin({
+        source,
+        kind: jaw || "move",
+        ...(jaw
+          ? {}
+          : {
+              axis: "XYZ"[axis],
+              deltaMm: delta,
+              targetMm: origin.toArray()[axis] * 1000 + delta,
+            }),
+      });
       if (jaw) grip(jaw === "open");
       message(
         jaw
@@ -139,10 +171,15 @@ export function createPilot({
     const translation = [0, 0, 0];
     if (motion?.remaining) {
       // Use a slower approach and preserve the original speed while carrying.
-      const step =
+      let step =
         !motion.carrying && motion.remaining > 20
           ? 4
           : Math.min(2, motion.remaining);
+      if (motion.ramp) {
+        const f = Math.min(1, (motion.ticks + 1) / motion.ramp);
+        step =
+          motion.remaining - motion.distance * (1 - f) * (1 - f) * (1 + 2 * f);
+      }
       translation[motion.axis] = (motion.sign * step) / 4;
       motion.remaining -= step;
     }
@@ -162,26 +199,30 @@ export function createPilot({
       (v, i) => Math.abs(v - robot.target[i]) < 0.0001,
     );
     if (
-      ++motion.ticks < (jaw ? 48 : 225) &&
+      ++motion.ticks < (jaw ? 48 : Math.max(225, motion.ramp + 20)) &&
       !error &&
       !robot.terminated &&
       !robot.truncated &&
       (remaining ||
         !settled ||
         motion.ticks < 3 ||
-        (jaw === "open" && robot.stable > 0))
+        (robot.stable > 0 && robot.stable < 15))
     )
       return;
     const delta = robot.tcp().clone().sub(origin).toArray();
     const result = jaw
       ? "Gripper command finished"
       : `${"XYZ"[axis]} moved ${(delta[axis] * 1000).toFixed(1)} mm`;
+    motion = null;
+    getPilotLab()?.endCommand(error || (settled ? "done" : "step limit"));
     if (robot.config.pilotTransfer && robot.terminated) {
       pause(
         "Transfer complete. Cube settled in the zone with the gripper open.",
       );
     } else if (robot.truncated) {
       pause("Trial ended. Reset to retry.");
+    } else if (getPilotLab()?.closed) {
+      pause("Attempt ended. Open the report or reset to try again.");
     } else if (jaw === "close" && !robot.grasped && !error) {
       pause(
         "No two-finger contact. Open the gripper and check alignment and height.",
@@ -205,6 +246,7 @@ export function createPilot({
       for (const field of root.querySelectorAll("input")) field.value = "";
     },
     cancel() {
+      if (motion) getPilotLab()?.endCommand("interrupted");
       motion = null;
     },
     get moving() {

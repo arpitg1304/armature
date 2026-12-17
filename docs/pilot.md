@@ -2,13 +2,32 @@
 
 Build Studio with `npm ci` and `npm run build`. Open `dist/robotics-arm-studio.html` in a WebGL browser. Append `?example=pilot-transfer` to the address and press Enter. The exercise opens **Teach → Pilot** with a single cube and a matching square.
 
+## Pick a challenge
+
+Open **Teach → Pilot → Challenges**. Select an exercise, mode and operator, then choose **Start challenge**. Each attempt starts a fresh Panda simulation. You can also append a query to the standalone file address to open in practice mode.
+
+| Exercise | Query | Goal |
+| --- | --- | --- |
+| Single cube | `?example=pilot-transfer` | Move one cube to its target and release it. |
+| Colour sorting | `?example=pilot-sort` | Match two cubes to their coloured squares. |
+| Precision tray | `?example=pilot-tray` | Lift the cube, place it upright, release and withdraw. |
+| Clear the divider | `?example=pilot-divider` | Deliver the cube without touching the divider or dropping the cube. Withdraw after release. |
+| Three-block tower | `?example=pilot-stack` | Stack orange, blue and green in order from the bottom. |
+| Peg insertion | `?example=pilot-peg` | Seat the peg in the socket and release it. The simulator checks depth, alignment and tilt. |
+
+**Practice** allows resets. Resetting after a command saves the previous attempt with a reset outcome. Choose **Log help** whenever another person or agent intervenes.
+
+**Screen only** allows up to 120 accepted commands and 1,800 simulation ticks. Use the visible Pilot controls, readouts and camera views. You may pause and inspect the scene between commands. The trial disables reset, scripted playback controls and external stepping. Logging help ends the trial as assisted. Choose **End** while paused to stop early.
+
+Operator identity and assistance are self-reported. Screen mode runs in the same browser as the evaluator. Developer tools, page scripting, simulator APIs, solution scripts and outside advice are out of bounds for a screen-only evaluation. The page cannot independently detect all such access. These fixed exercises are for repeatable comparisons in simulation.
+
 ## Choose a movement
 
 - **Go** moves a single axis to an absolute position. Type a destination in millimetres in the X, Y or Z row and press Enter or choose **Go**. For example, if Y reads 320, entering 100 lowers the tool by 220 mm. A command can travel up to 400 mm.
 - **±** moves relative to the current position. Use 50 or 100 mm for travel and 1, 5 or 10 mm for fine adjustments.
 - **Esc** interrupts motion. The simulation pauses between commands. Aim for clear paths. Pilot checks reach and joint limits but does not plan around obstacles.
 
-A long empty move requests up to 120 mm/s. The last 20 mm and moves started with both fingers in contact use up to 60 mm/s. Read the actual position in each axis row after a move. The tool can stop short of the request.
+For peg insertion, Pilot uses a narrower grasp and eases into and out of loaded moves to reduce tilt. A long empty move requests up to 120 mm/s. The last 20 mm and moves started with both fingers in contact use up to 60 mm/s. Read the actual position in each axis row after a move. The tool can stop short of the request.
 
 ## Make a transfer
 
@@ -21,8 +40,14 @@ The offline browser regression exercises two ways through the default scene. Usi
 
 ## Try a screen-based operator
 
-Open the exercise first. Give your computer-use agent the following instruction.
+Start **Single cube** in **Screen only** mode. Select the appropriate operator before starting. Give your computer-use agent the following instruction.
 
 > Use only the visible Pilot controls and camera views. Pick up the cube, move it to the matching square and release it. Prefer Go with absolute millimetres for long moves. Use small steps to correct alignment. Wait for each motion to finish. Check that the cube rises with the gripper. Report the final message, command count and time. Stop if you need a reset or manual help.
 
-This is a simulation exercise. The browser test uses a fixed sequence of clicks to check the controls and physics. A computer-use evaluation would also need a record of the operator, interventions and allowed observations.
+## Inspect a run
+
+Open **Report** after an attempt, or **End & report** to stop a practice run. Compare elapsed wall time, simulation ticks, grasp attempts, unexpected contact losses, help events and unmet checks. The last five attempts stay in this tab until reload. Export each attempt before closing the tab.
+
+- **Replay** plays the recorded states at 30 ticks per second, skipping time spent deciding between commands. Drag the recorder slider to inspect a frame. **Exit replay** starts a fresh practice scene.
+- **Export JSON** saves an `armature-pilot-v1` file with scene configuration, operator label, command sources and timing, outcomes, physical checks, joint states and object poses. The trace contains privileged simulator state. Keep it away from the operator during evaluation. It excludes video and camera images.
+- For a local regression, run `npm run build && npm run test:pilot` with Chrome installed. The tests use predetermined inputs to verify reachability, reporting and controls. Measure a computer-use agent separately and retain failed attempts.

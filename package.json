@@ -17,7 +17,7 @@
     "test:pages": "node tests/pages.mjs",
     "test:bookmarks": "node tests/bookmarks-views.mjs",
     "test:display": "node tests/studio-display.mjs",
-    "test:pilot": "node tests/pilot.mjs",
+    "test:pilot": "node tests/pilot.mjs && node tests/pilot-challenges.mjs",
     "test:ui": "node tests/ui-polish.mjs",
     "test:comfort": "node tests/workspace-comfort.mjs",
     "build:mujoco": "node scripts/build-mujoco.mjs",
