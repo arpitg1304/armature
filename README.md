@@ -13,9 +13,13 @@ Your coding agent can build a workcell, run the robot on a copy and use the firs
   <a href="docs/architecture.md">Architecture</a>
 </p>
 
-![Franka Panda collects a powered driver, tightens four captive M10 bolts diagonally and returns the tool to its dock. Each bolt has its own progress indicator.](docs/media/fastening.gif)
+[![Skydive enters a motion sequence in Armature’s browser console and the simulated Panda sorts two cubes onto matching targets.](docs/media/skydive.gif)](https://arpitg1304.github.io/armature/skydive/)
 
-*Four bolts, one driver, eleven stages. Panda picks up the tool, seats each bolt and returns it to the dock. [M10 project](examples/fasten-bolt.json) · 1,306 simulation ticks · 5× playback.*
+**57 steps · 1 submission · 36.1 seconds of execution · 0 unintended grip losses**
+
+Skydive used the on-screen controls to submit a complete motion plan. Armature solved the joint movements and checked both placements. The accelerated clip shows one run at 1× simulation speed. Execution time excludes planning and typing.
+
+**[Watch the full demo](https://arpitg1304.github.io/armature/skydive/) · [Try it with Skydive](https://arpitg1304.github.io/armature/skydive/#try)**
 
 ## What makes Armature agent-native?
 
@@ -33,6 +37,10 @@ You approve edits and runs separately. During a trial, the simulator executes th
 [Try a failed grasp in your browser](https://arpitg1304.github.io/armature/?example=missed-grasp) · [Connect a local coding agent](#work-with-an-agent) · [Set up Python policy trials](docs/agent-authoring.md#run-a-python-policy-in-studio)
 
 ## Try an industrial workcell
+
+![Franka Panda collects a powered driver, tightens four captive M10 bolts diagonally and returns the tool to its dock. Each bolt has its own progress indicator.](docs/media/fastening.gif)
+
+*Four bolts, one driver, eleven stages. Panda picks up the tool, seats each bolt and returns it to the dock. [M10 project](examples/fasten-bolt.json) · 1,306 simulation ticks · 5× playback.*
 
 [Open Studio](https://arpitg1304.github.io/armature/) in a WebGL browser. No install or account required.
 
