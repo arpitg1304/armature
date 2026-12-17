@@ -4,6 +4,7 @@ Your coding agent can build a workcell, run the robot on a copy and use the firs
 
 <p align="center">
   <a href="https://arpitg1304.github.io/armature/"><strong>Open Studio</strong></a> &nbsp;·&nbsp;
+  <a href="https://arpitg1304.github.io/armature/skydive/"><strong>Watch Skydive drive the arm</strong></a> &nbsp;·&nbsp;
   <a href="#what-makes-armature-agent-native">Why agent-native?</a> &nbsp;·&nbsp;
   <a href="https://arpitg1304.github.io/armature/?example=missed-grasp">Fix a missed grasp</a> &nbsp;·&nbsp;
   <a href="#work-with-an-agent">Connect your agent</a> &nbsp;·&nbsp;

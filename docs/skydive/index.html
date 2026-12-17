@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skydive controls a simulated robot arm | Armature</title>
+<meta name="description" content="Watch Skydive sort two cubes using Armature’s browser controls. Try the same screen-only robotics challenge with the included prompt.">
+<meta property="og:title" content="Skydive sorts two cubes in one submission">
+<meta property="og:description" content="57 steps, zero drops. Watch the screen recording and try Armature in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://arpitg1304.github.io/armature/skydive/">
+<meta property="og:image" content="https://arpitg1304.github.io/armature/skydive/poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b1116">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--green:#bff074;--line:#2b3942;--muted:#b3c3cc}
+body{margin:0;background:#0b1116;color:#f4f7f8;font:17px/1.55 system-ui,sans-serif}
+main,header,footer{width:min(1220px,90%);margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{height:82px;border-bottom:1px solid var(--line)}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--green)}
+.logo{font-size:18px;font-weight:800;letter-spacing:.23em;text-decoration:none}
+.logo span,small,b{color:var(--green)}
+header a:last-child,footer{font-size:14px;color:var(--muted)}
+section{display:grid;grid-template-columns: .8fr 1.35fr;gap:5%;align-items:center;padding:68px 0}
+small,dt,.time{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1,h2{font-size:clamp(42px,4.6vw,72px);line-height:1.02;letter-spacing:-.058em;margin:17px 0 22px}
+p,figcaption{color:var(--muted)}
+.actions{display:flex;gap:22px;align-items:center;margin-top:28px;font-size:15px;flex-wrap:wrap}
+.primary,button{border:0;border-radius:9px;padding:14px 19px;background:var(--green);color:#101912;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.primary:hover,button:hover{background:#d6ffa6;color:#101912}
+video{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;border:1px solid #43525b;box-shadow:0 20px 65px #0005}
+figcaption{margin-top:12px;font-size:13px}
+dl{display:grid;grid-template-columns:repeat(4,1fr);padding:27px 0;border-block:1px solid var(--line)}
+dl div{padding-left:12%;border-left:1px solid var(--line)}
+dl div:first-child{border:none;padding:0}
+dt{color:var(--muted)}
+dd{font-weight:650;font-size:clamp(28px,3vw,46px);letter-spacing:-.05em}
+#try{grid-template-columns:1fr 1fr;align-items:start;gap:7%}
+h2{font-size:40px;margin-top:0}
+ol{list-style:none;counter-reset:step;padding:0;margin:0}
+li{position:relative;padding:0 0 23px 45px;color:var(--muted);font-size:16px}
+li:before{counter-increment:step;content:"0" counter(step);font:600 15px monospace;color:var(--green);position:absolute;left:0;top:4px}
+strong{color:#fff}
+article{border:1px solid #334651;border-radius:15px;background:#121e26;padding:25px}
+article p{margin:18px 0;font-size:16px;color:#e1edf2;white-space:pre-line}
+button{font-size:14px;padding:10px 13px}
+aside{font-size:14px;color:var(--muted);border-top:1px solid #34454e;padding-top:15px}
+footer{border-top:1px solid var(--line);padding:24px 0 45px}
+@media(max-width:850px){
+section,#try{grid-template-columns:1fr;gap:30px;padding:36px 0}
+header{height:64px}
+h1{font-size:clamp(42px,8vw,58px)}
+h2{font-size:34px}
+.actions{margin-top:20px}
+dl{grid-template-columns:1fr 1fr;row-gap:18px}
+dl div:nth-child(3){border:0;padding:0}
+dt{font-size:11px;letter-spacing:.04em}
+article{padding:18px}
+.logo{font-size:15px}
+footer{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<header><a class="logo" href="../">ARMATURE <span>/</span></a><a href="https://github.com/arpitg1304/armature">GitHub ↗</a></header>
+<main>
+<section>
+<div>
+<small>Computer use &nbsp; / &nbsp; Robot simulation</small>
+<h1>Skydive takes the controls.</h1>
+<p>Skydive typed a motion plan into Armature’s browser console and pressed Run once. A simulated Panda arm sorted both cubes onto their matching colours.</p>
+<div class="actions"><a class="primary" href="../?example=pilot-sort" target="_blank" rel="noopener">Open colour sorting ↗</a><a href="#try">How to try it ↓</a></div>
+</div>
+<figure>
+<video controls playsinline preload="metadata" poster="poster.jpg" src="sort.mp4" aria-label="Skydive enters a sequence, the arm sorts blue and orange cubes, and the report shows a pass."><a href="sort.mp4">Watch the MP4</a></video>
+<figcaption class="row"><span>Screen recording · silent · edited for speed</span><a href="sort.mp4" class="time">00:36 ↗</a></figcaption>
+</figure>
+</section>
+<dl aria-label="Results from this run">
+<div><dt>Steps / submissions</dt><dd>57 / 1</dd></div>
+<div><dt>Execution at 1×</dt><dd>36.1 s</dd></div>
+<div><dt>Grip losses</dt><dd>0</dd></div>
+<div><dt>Mean position error</dt><dd>3.35 mm</dd></div>
+</dl>
+<section id="try">
+<div>
+<h2>Try it with Skydive</h2>
+<ol>
+<li><strong><a href="../?example=pilot-sort" target="_blank" rel="noopener">Launch the challenge</a></strong> in a desktop browser with WebGL. The simulator opens in practice mode. You can also drive it yourself.</li>
+<li>Under <strong>Teach → Pilot → Challenges</strong>, select <strong>Colour sorting</strong>, choose <strong>Screen only</strong> and set the operator to <strong>Skydive</strong>. Click <strong>Start challenge</strong>.</li>
+<li>Open <strong>Console</strong>. Set speed to <strong>1×</strong> to match the video or keep <strong>4×</strong> for faster execution. Keep Studio visible.</li>
+<li>Start Skydive separately and give it the prompt. The operator field only labels the report. Armature runs in your browser without a Skydive account. You need your own Skydive access for agent control.</li>
+<li>Open <strong>Report → Replay</strong> to inspect grasps and releases. Choose <strong>Export JSON</strong> to save the run.</li>
+</ol>
+</div>
+<article>
+<div class="row"><small>Agent prompt</small><button type="button" id="copy" aria-live="polite">Copy prompt</button></div>
+<p id="prompt">Sort both cubes onto their matching colours in Armature. Use only the visible simulator controls and camera views. Estimate locations from the screen.
+
+In the Cartesian console, enter multiple commands, one per line. MOVE x y z uses absolute millimetres. Y is height. CLOSE grasps, RETRACT 80 lifts 80 mm, and OPEN releases. Lift before moving across the table. Run the sequence.
+
+If execution stops, inspect the scene and replace the previous sequence with a recovery plan. No resets, scripts, developer tools or simulator APIs. When done, open Report and summarize the result.</p>
+<aside>Each executed step counts toward the 120-command limit. Armature checks inverse kinematics before motion and stops the sequence on grip loss.</aside>
+</article>
+</section>
+<aside>These numbers describe one recorded run. Execution time starts at the first accepted command and excludes initial planning and typing. The gripper deliberately released and regrasped the cubes. The report recorded no unintended contact losses or resets. Operator identity and help are self-reported.</aside>
+</main>
+<footer><a href="https://github.com/arpitg1304/armature/blob/main/docs/pilot.md">Pilot guide ↗</a><a href="../">Open Armature Studio ↗</a></footer>
+<script>
+const copy=document.getElementById('copy'), promptText=document.getElementById('prompt');
+copy.onclick=async()=>{
+try{await navigator.clipboard.writeText(promptText.innerText);copy.textContent='Copied ✓'}
+catch{const selection=getSelection();selection.removeAllRanges();const range=document.createRange();range.selectNodeContents(promptText);selection.addRange(range);copy.textContent='Text selected'}
+setTimeout(()=>copy.textContent='Copy prompt',2500);
+};
+</script>
+</body>
+</html>
