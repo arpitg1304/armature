@@ -13,17 +13,22 @@ export function createPilot({
   root.hidden = true;
   root.innerHTML = `
     <div class="pilotTitle"><strong>World axes · mm</strong><span id="pilotState">Paused</span></div>
-    <div class="pilotPose">${["X", "Y", "Z"].map((axis) => `<div>${axis} <output></output></div>`).join("")}</div>
-    <div class="pilotSteps" role="group" aria-label="Step distance">
-      ${[1, 5, 10].map((mm) => `<button data-mm="${mm}" aria-pressed="${mm === 10}">${mm} mm</button>`).join("")}
+    <div class="pilotSteps" role="group" aria-label="Step distance in millimetres">
+      ${[1, 5, 10, 50, 100].map((mm) => `<button data-mm="${mm}" aria-label="${mm} mm step" aria-pressed="${mm === 10}">${mm}</button>`).join("")}
     </div>
-    <div class="pilotPad" role="group" aria-label="Move the tool">
-      <button data-axis="0" data-sign="-1">−X</button>
-      <button data-axis="1" data-sign="1">↑ +Y</button>
-      <button data-axis="2" data-sign="-1">−Z</button>
-      <button data-axis="0" data-sign="1">+X</button>
-      <button data-axis="1" data-sign="-1">↓ −Y</button>
-      <button data-axis="2" data-sign="1">+Z</button>
+    <div class="pilotPad">
+      ${["X", "Y", "Z"]
+        .map(
+          (name, i) => `
+        <form class="pilotRow" aria-label="${name} axis">
+          <label for="pilot${name}">${name} <output></output></label>
+          <button type="button" data-axis="${i}" data-sign="-1">−${name}</button>
+          <button type="button" data-axis="${i}" data-sign="1">+${name}</button>
+          <input id="pilot${name}" type="number" step="any" placeholder="To mm" required aria-label="${name} destination in millimetres">
+          <button type="submit" aria-label="Go to ${name} destination">Go</button>
+        </form>`,
+        )
+        .join("")}
     </div>
     <div class="pilotTitle"><strong>Gripper <span id="pilotJaw"></span></strong><span id="pilotContact"></span></div>
     <div class="fieldPair"><button data-grip="open">Open</button><button data-grip="close">Close</button></div>
@@ -31,7 +36,11 @@ export function createPilot({
   panel.querySelector("#demoControlBody").before(root);
   const steps = root.querySelectorAll("[data-mm]");
   const commands = root.querySelectorAll("[data-axis],[data-grip]");
+  const controls = root.querySelectorAll("button:not(#pilotStop),input");
   const outputs = root.querySelectorAll("output");
+  let commandCount = 0,
+    startedAt = null,
+    endedAt = null;
   let distance = 10,
     motion = null;
   for (const button of steps)
@@ -58,7 +67,7 @@ export function createPilot({
     const current = state();
     const blocked =
       current.training || current.replay || robot.terminated || robot.truncated;
-    root.querySelector("#pilotState").textContent =
+    const status =
       robot.terminated || robot.truncated
         ? "Finished"
         : blocked
@@ -66,42 +75,75 @@ export function createPilot({
           : current.running
             ? "Moving"
             : "Paused";
-    for (const button of commands)
+    if (robot.terminated || robot.truncated) endedAt ??= performance.now();
+    const seconds = ((endedAt ?? performance.now()) - startedAt) / 1000;
+    root.querySelector("#pilotState").textContent = commandCount
+      ? `${commandCount} cmd · ${seconds.toFixed(1)} s · ${status}`
+      : status;
+    for (const button of controls)
       button.disabled = Boolean(blocked || current.running);
   }
   for (const button of commands)
     button.onclick = () => {
-      if (motion || state().running || panel.hidden || root.hidden) return;
       const { axis, sign, grip: jaw } = button.dataset;
-      try {
-        start();
-        const origin = env().tcp().clone();
-        motion = {
-          origin,
-          axis,
-          sign,
-          jaw,
-          remaining: jaw ? 0 : distance,
-          ticks: 0,
-        };
-        if (jaw) grip(jaw === "open");
-        message(
-          jaw
-            ? "Adjusting gripper…"
-            : `Moving ${distance} mm along ${"XYZ"[axis]}…`,
-        );
-        refresh();
-      } catch (error) {
-        message(error.message);
-      }
+      move(Number(axis), jaw ? 0 : Number(sign) * distance, jaw);
     };
+  root.querySelectorAll("form").forEach((form, axis) => {
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const field = form.querySelector("input");
+      const delta = field.valueAsNumber - env().tcp().toArray()[axis] * 1000;
+      if (move(axis, delta)) field.value = "";
+    };
+  });
+  function move(axis, delta, jaw) {
+    if (motion || state().running || panel.hidden || root.hidden) return false;
+    if (!Number.isFinite(delta) || Math.abs(delta) > 400) {
+      message("Choose a destination within 400 mm of the current position.");
+      return false;
+    }
+    if (!jaw && Math.abs(delta) < 0.05) {
+      message("Already at that position.");
+      return false;
+    }
+    try {
+      start();
+      startedAt ??= performance.now();
+      commandCount++;
+      const origin = env().tcp().clone();
+      motion = {
+        origin,
+        axis,
+        sign: Math.sign(delta),
+        jaw,
+        carrying: env().grasped,
+        remaining: Math.abs(delta),
+        ticks: 0,
+      };
+      if (jaw) grip(jaw === "open");
+      message(
+        jaw
+          ? "Adjusting gripper…"
+          : `Moving ${"XYZ"[axis]} to ${(origin.toArray()[axis] * 1000 + delta).toFixed(1)} mm…`,
+      );
+      refresh();
+      return true;
+    } catch (error) {
+      pause(error.message);
+      return false;
+    }
+  }
   root.querySelector("#pilotStop").onclick = () =>
     pause("Paused. Choose a new move.");
   function input() {
     const translation = [0, 0, 0];
     if (motion?.remaining) {
-      const step = Math.min(2, motion.remaining);
-      translation[motion.axis] = (motion.sign * step) / 2;
+      // Use a slower approach and preserve the original speed while carrying.
+      const step =
+        !motion.carrying && motion.remaining > 20
+          ? 4
+          : Math.min(2, motion.remaining);
+      translation[motion.axis] = (motion.sign * step) / 4;
       motion.remaining -= step;
     }
     return {
@@ -120,7 +162,7 @@ export function createPilot({
       (v, i) => Math.abs(v - robot.target[i]) < 0.0001,
     );
     if (
-      ++motion.ticks < (jaw ? 48 : 30) &&
+      ++motion.ticks < (jaw ? 48 : 225) &&
       !error &&
       !robot.terminated &&
       !robot.truncated &&
@@ -140,6 +182,10 @@ export function createPilot({
       );
     } else if (robot.truncated) {
       pause("Trial ended. Reset to retry.");
+    } else if (jaw === "close" && !robot.grasped && !error) {
+      pause(
+        "No two-finger contact. Open the gripper and check alignment and height.",
+      );
     } else {
       pause(
         error || result + (settled ? ". Paused." : ". Step limit reached."),
@@ -152,6 +198,12 @@ export function createPilot({
     refresh,
     input,
     afterStep,
+    reset() {
+      motion = null;
+      commandCount = 0;
+      startedAt = endedAt = null;
+      for (const field of root.querySelectorAll("input")) field.value = "";
+    },
     cancel() {
       motion = null;
     },

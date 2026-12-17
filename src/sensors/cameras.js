@@ -45,6 +45,7 @@ function createCameraRig({
     F = new s.Group(),
     T = new Map();
   (e.add(F), (F.visible = !1));
+  const previewFrames = new Map();
   let C = null,
     M = createDepthSensor({
       T: s,
@@ -195,6 +196,7 @@ function createCameraRig({
         });
   }
   function Le(fe) {
+    previewFrames.clear();
     ((C = null), (L = null), g++, (n().config.cameraSensorEV = o()));
     let Oe = n().model.id;
     return ((y = Oe), oe(fe || T.get(y) || Z(), { internal: !0 }), Vi(X));
@@ -217,6 +219,10 @@ function createCameraRig({
         let A = Q.getContext("2d", { alpha: !1 });
         if (
           (A.drawImage(t.domElement, 0, 0, Ee.width, Ee.height),
+          previewFrames.set(Q.id, {
+            tick: n().steps,
+            orientation: q[Ee.id].matrixWorld.elements.slice(0, 7),
+          }),
           fe && Ee.enabled)
         ) {
           let Pe = Uint8Array.from(
@@ -722,6 +728,7 @@ World \u2190 optical \xB7 metres
     {
       captureSynthetic: Ot,
       validate: ee,
+      previewFrames,
       capture: Se,
       showRecorded: Kt,
       snapshot: me,

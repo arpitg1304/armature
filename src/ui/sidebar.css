@@ -314,7 +314,6 @@
 }
 
 #pilot .pilotTitle,
-#pilot .pilotPose,
 #pilot .pilotSteps,
 #pilot .pilotPad {
   display: flex;
@@ -327,21 +326,11 @@
   color: #b4c7cd;
   font-size: 13px;
 }
-#pilot .pilotPose {
-  padding: 10px;
-  background: #0c151c;
-  border: 1px solid #344650;
-  border-radius: 8px;
-  font:
-    13px ui-monospace,
-    monospace;
-  color: #a2bdc9;
-}
-#pilot output {
-  color: #eef6fa;
-}
 #pilot .pilotSteps button {
   flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 14px;
 }
 #pilot .pilotSteps [aria-pressed="true"] {
   color: #c3ef74;
@@ -350,24 +339,51 @@
 }
 #pilot .pilotPad {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 12px;
-  background: #14232d;
-  border: 1px solid #304552;
-  border-radius: 12px;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
 }
-#pilot .pilotPad button {
-  min-height: 46px;
-  font-weight: 650;
+#pilot .pilotRow {
+  display: grid;
+  grid-template-columns: minmax(68px, 1.5fr) 1fr 1fr minmax(62px, 1.4fr) 0.85fr;
+  align-items: center;
+  gap: 5px;
 }
-#pilot .pilotPad [data-axis="2"] {
-  color: #95d6ff;
+#pilot .pilotRow label {
+  margin: 0;
+  font:
+    bold 13px ui-monospace,
+    monospace;
 }
-#pilot .pilotPad [data-axis="1"] {
+#pilot .pilotRow output {
+  display: block;
+  margin-top: 3px;
+  color: #fff;
+  font-weight: 400;
+}
+#pilot .pilotRow button,
+#pilot .pilotRow input {
+  min-width: 0;
+  width: 100%;
+  padding: 0 3px;
+  height: 42px;
+  font-size: 14px;
+}
+#pilot .pilotRow input {
+  text-align: center;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+#pilot .pilotRow input::-webkit-inner-spin-button {
+  appearance: none;
+}
+#pilot .pilotRow:nth-child(1) :is(label, [data-axis]) {
+  color: #ffc4a5;
+}
+#pilot .pilotRow:nth-child(2) :is(label, [data-axis]) {
   color: #c3ef74;
 }
-#pilot .pilotPad [data-axis="0"] {
-  color: #ffc4a5;
+#pilot .pilotRow:nth-child(3) :is(label, [data-axis]) {
+  color: #95d6ff;
 }
 #panel-demo .demoViews button[aria-pressed="true"] {
   background: #c3ef74;
@@ -391,4 +407,57 @@
 }
 body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) #run {
   display: none;
+}
+
+.pilotLegend {
+  display: none;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .cameraFeeds {
+  width: clamp(128px, 19cqw, min(230px, 28cqh));
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden]))
+  .cameraFeeds:not(.previewsCollapsed)
+  .feed:not([hidden]) {
+  display: block;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .feed .pilotLegend {
+  display: block;
+  background: #14232d;
+  color: #d3e5f2;
+  font:
+    600 11px/22px ui-monospace,
+    monospace;
+  text-align: center;
+  white-space: pre;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden]))
+  .feed
+  .pilotLegend.stale {
+  color: #ffbe8a;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .feed span {
+  bottom: 26px;
+}
+body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) #cameraFeedsNote {
+  display: none;
+}
+
+@container workspace (width < 940px) {
+  body:has(#panel-demo:not([hidden]) #pilot:not([hidden])) .cameraFeeds {
+    width: clamp(122px, 19cqw, min(195px, calc(66cqh - 252px)));
+  }
+}
+@media (max-height: 750px) {
+  #pilot .pilotTitle,
+  #pilot .pilotSteps,
+  #pilot .pilotPad {
+    margin: 6px 0;
+  }
+  #pilot .pilotRow button,
+  #pilot .pilotRow input {
+    height: 37px;
+  }
+  #pilotStop {
+    margin-top: 6px;
+  }
 }

@@ -1,7 +1,14 @@
+import { previewLegend } from "../src/teleop/pilot-feedback.js";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { controlStudioFrames } from "./studio-frames.mjs";
+
+const sample = { tick: 10, orientation: [1, 0, 0, 0, 0, 0, -1] };
+assert.equal(previewLegend(sample, 10, false).text, "→ +X  ↑ −Z");
+assert.equal(previewLegend(sample, 11, false).stale, true);
+assert.equal(previewLegend(sample, 17, true).stale, true);
+assert.equal(previewLegend(undefined, 0, false).stale, true);
 
 const browser = await chromium.launch(
   process.env.CI ? {} : { channel: "chrome" },
@@ -38,7 +45,7 @@ try {
     await page.click(selector);
     const result = await frames(12);
 
-    assert.equal(result.state, "Paused");
+    assert.match(result.state, /Paused$/);
     assert.equal((await frames(2)).tick, result.tick);
     return result;
   };
@@ -53,7 +60,14 @@ try {
   assert.ok(Math.abs(back.pose[1] - down.pose[1] - 5) < 0.6);
   const across = await move('[data-axis="2"][data-sign="1"]');
   assert.ok(Math.abs(across.pose[2] - down.pose[2] - 5) < 0.6);
+  await page.click('[data-mm="50"]');
+  const lifted = await move('[data-axis="1"][data-sign="1"]');
+  assert.ok(Math.abs(lifted.pose[1] - across.pose[1] - 50) < 1);
+  await page.click('[data-mm="100"]');
+  const lowered = await move('[data-axis="1"][data-sign="-1"]');
+  assert.ok(Math.abs(lowered.pose[1] - lifted.pose[1] + 100) < 1);
   const closed = await move('[data-grip="close"]');
+  assert.match(closed.message, /No two-finger contact/);
   const opened = await move('[data-grip="open"]');
   assert.notEqual(closed.jaw, opened.jaw);
   await page.click('[data-axis="1"][data-sign="-1"]');
@@ -72,6 +86,8 @@ try {
   );
   await frames(2);
   assert.equal(await page.locator("#pilot").isVisible(), true);
+  assert.equal(await page.locator(".pilotLegend:visible").count(), 2);
+  assert.match(await page.innerText("#phase"), /Pick up/);
   if (process.env.PILOT_SCREEN)
     await page.screenshot({
       path: process.env.PILOT_SCREEN,
@@ -107,10 +123,39 @@ try {
     success: true,
   });
   assert.match(await page.innerText("#demoMessage"), /Transfer complete/);
+  assert.match(await page.innerText("#pilotState"), /^70 cmd .*Finished$/);
   await page.click("#reset");
   await frames(2);
   assert.equal(await page.evaluate(() => armature.frame().objects.length), 1);
   assert.equal(await page.evaluate(() => armature.frame().tick), 0);
+  const go = async (axis, mm) => {
+    await page.fill("#pilot" + axis, String(mm));
+    if (axis === "Y") await page.click('[aria-label="Go to Y destination"]');
+    else await page.press("#pilot" + axis, "Enter");
+    return frames(45);
+  };
+  const invalid = await go("X", 900);
+  assert.equal(invalid.tick, 0);
+  assert.match(invalid.message, /400 mm/);
+  await go("X", 20);
+  await go("Y", 20);
+  await move('[data-grip="close"]');
+  assert.match(await page.innerText("#phase"), /Lift/);
+  await go("Y", 120);
+  await go("X", 190);
+  assert.match(await page.innerText("#pilotContact"), /Both fingers/);
+  assert.match(await page.innerText("#phase"), /Lower/);
+  await go("Y", 30);
+  assert.match(await page.innerText("#phase"), /Release/);
+  await page.click('[data-grip="open"]');
+  const fast = await frames(20);
+  assert.ok(fast.tick < 399);
+  assert.match(fast.state, /^7 cmd .*Finished$/);
+  assert.match(await page.innerText("#phase"), /Transfer complete/);
+  for (const legend of await page.locator(".pilotLegend").allTextContents())
+    assert.ok(legend.endsWith("t" + fast.tick));
+  console.log("Seven-command transfer passed at tick", fast.tick);
+  assert.equal(await page.evaluate(() => armature.info().success), true);
   await page.evaluate(() =>
     armature.reset({ robotId: "so101", task: "transfer" }),
   );
@@ -118,7 +163,7 @@ try {
   assert.match(await page.innerText("#pilotJaw"), /rad$/);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS world X/Y/Z, 1/5/10 mm steps, auto-pause, gripper, Escape, tab interruption and measured transfer",
+    "PASS world X/Y/Z, 1/5/10/50/100 mm steps, auto-pause, gripper, Escape, tab interruption and measured transfer",
   );
 } finally {
   await browser.close();

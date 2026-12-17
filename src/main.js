@@ -37,6 +37,7 @@ import { TRIAL_TASKS, createTrialLab } from "./experiments/trials.js";
 import { createStressLab } from "./stress/lab.js";
 import { createLightingLab } from "./scenes/lighting.js";
 import { createExperimentConfig } from "./experiments/config.js";
+import { createPilotViews, transferFeedback } from "./teleop/pilot-feedback.js";
 import { createDemonstrationStudio } from "./teleop/demonstrations.js";
 import { createSceneBuilder } from "./authoring/builder.js";
 if (!MEMORY_ENABLED)
@@ -182,6 +183,7 @@ var objectVisuals = [],
   learnedPolicy = null,
   replay = null,
   cameraRig = null,
+  pilotViews = null,
   demonstrations = null,
   builder = null,
   challenge = null,
@@ -478,8 +480,9 @@ function resetPilotTransfer() {
     element("sidebarToggle").click();
   element("tab-demo").click();
   element("pilotView").click();
+  updateStatus();
   element("demoMessage").textContent =
-    "Move the cube onto the square and release it. Each click moves one step.";
+    "Move the cube onto the square. Use ± for steps or Go for an axis destination in mm.";
   cameraTarget.set(0.08, 0.13, -0.045);
   cameraDistance = 1.2;
   cameraInclination = 1.02;
@@ -785,7 +788,11 @@ function advanceControl() {
                 Number(element("joint" + m).value),
               ));
   let a = stepAndRecord(u);
-  if (controlMode === "teleop") demonstrations?.afterStep();
+  if (controlMode === "teleop") {
+    demonstrations?.afterStep();
+    if (!running && demonstrations?.mode === "pilot")
+      previousCaptureTime = -Infinity;
+  }
   if (
     controlMode === "bookmark" &&
     bookmarkTarget &&
@@ -898,6 +905,11 @@ function updateStatus() {
       element("joint" + a) &&
         ((element("joint" + a).value = environment.q[a]),
         (element("jointValue" + a).textContent = environment.q[a].toFixed(3)));
+  if (environment.config.pilotTransfer && demonstrations?.mode === "pilot") {
+    const [title, detail] = transferFeedback(environment);
+    element("phase").textContent = title;
+    element("subphase").textContent = detail;
+  }
   if (environment.taskRunner) {
     let a = environment.taskRunner.snapshot();
     ((element("phase").textContent = a.stageName),
@@ -2134,6 +2146,13 @@ function animate(u) {
     u - previousCaptureTime > 160 &&
       !replay &&
       (captureCameras(!1), (previousCaptureTime = u)),
+    demonstrations?.mode === "pilot" &&
+      cameraRig &&
+      (pilotViews ??= createPilotViews())(
+        cameraRig.previewFrames,
+        environment.steps,
+        running,
+      ),
     lightingLab?.update(),
     workspaceComfort?.refreshPreview(),
     renderWorkspace(viewCamera));

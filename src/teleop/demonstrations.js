@@ -209,7 +209,7 @@ function createDemonstrationStudio({
         return tt("Exit training or replay first.");
       Kt(
         Y === "pilot"
-          ? "Choose a step and click a direction. Motion pauses after each move."
+          ? "Step with ± or enter an absolute position in mm and press Go. Y is height."
           : "Paused. Take control to continue.",
       );
     }
@@ -574,7 +574,7 @@ function createDemonstrationStudio({
     let ze = D === "pilot" ? pilot.input() : Ke(),
       Ge =
         D === "pilot"
-          ? 0.06
+          ? 0.12
           : Number(X("demoSpeed").value) * (ze.fine ? 0.25 : 1),
       st = 0.55 * (Number(X("demoSpeed").value) / 0.05) * (ze.fine ? 0.25 : 1),
       it = new s.Vector3(...ze.translation).multiplyScalar(Ge / 30),
@@ -1111,7 +1111,7 @@ function createDemonstrationStudio({
       update: nt,
       reanchor: Nt,
       reset: () => {
-        pilot.cancel();
+        pilot.reset();
         (De(),
           (be = !1),
           (F = null),
