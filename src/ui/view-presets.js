@@ -28,6 +28,11 @@ export function createViewPresets({ read, write, getEnv }) {
       next.azimuth = 0.8;
       next.inclination = 1.08;
       next.distance = small ? 0.28 : 0.6;
+    } else if (name === "product") {
+      next.target = [-0.138, small ? 0.095 : 0.245, 0];
+      next.azimuth = 1.175;
+      next.inclination = 1.29;
+      next.distance = small ? 0.92 : 1.62;
     } else if (name === "top") {
       next.target = [-0.08, 0, 0];
       next.azimuth = 0;

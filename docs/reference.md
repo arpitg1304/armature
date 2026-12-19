@@ -27,9 +27,14 @@ Under **Lights → Workspace quality**, choose a rendering profile. The setting 
 | --- | --- |
 | Studio | Default kitting-cell textures and simulated light-panel reflections |
 | Performance | Original finishes with capped pixel density and shadow resolution |
+| Photoreal | Live kitting-cell reflections, soft shadows across the bench and storage, screen-space bounce light, edge smoothing and depth-based background blur |
 | Cinema | Studio finishes with higher snapshot resolution and optional depth effects |
 
-**Contact shadows** fade as parts lift. In Cinema, **Ambient occlusion** and **Focus on gripper** use the current frame on WebGL 2 devices with floating-point color buffers. Unsupported devices keep Studio lighting. The **Cinema** toolbar button controls slow camera orbit independently of this profile.
+For a lower camera angle choose **View → Product view**. Append `?view=photoreal` to the Studio URL to launch the default Panda workcell with both settings. The new profile renders an additional mirrored view of the workcell. Switch to Studio if interaction slows down.
+
+In **Photoreal**, click **Snapshot** to save a PNG at the current render resolution. Studio combines eight slightly offset samples of the same pose to smooth edges and shadows. Capture may briefly interrupt live playback. Other profiles export a single view.
+
+**Contact shadows** fade as parts lift. In Cinema and Photoreal, **Ambient occlusion** and **Focus on gripper** use the current frame on WebGL 2 devices with floating-point color buffers. Unsupported devices keep Studio lighting. The **Cinema** toolbar button controls slow camera orbit independently of this profile.
 
 View presets and workspace quality leave sensor calibration, recorded RGB and physics unchanged. Work lights and sensor exposure affect the images captured by cameras.
 

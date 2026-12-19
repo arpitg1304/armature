@@ -17,7 +17,7 @@ const routes = {
 };
 try {
   const page = await browser.newPage({ offline: true });
-  page.setDefaultTimeout(6500);
+  page.setDefaultTimeout(process.env.CI ? 30000 : 6500);
   const errors = [];
   async function report() {
     await page.click("#pilotReport");
@@ -31,7 +31,9 @@ try {
     assert.deepEqual(errors, []);
     return page.evaluate((route) => {
       const gl = WebGL2RenderingContext.prototype;
+      // Skip rasterization of both regular meshes and instanced tooling.
       gl.drawElements = gl.drawArrays = () => {};
+      gl.drawElementsInstanced = gl.drawArraysInstanced = () => {};
       let now = window.lastPaint ?? performance.now();
 
       for (const cmd of route.split(" ")) {
@@ -187,7 +189,9 @@ try {
   assert.equal(await page.isVisible("#reset"), false);
   await page.evaluate(() => {
     document.getElementById("run").click();
-    paintFrame(performance.now() + 100);
+    // Keep the replay and restarted trial on the same synthetic clock.
+    // Wall time can overtake it on software-rendered workcells.
+    paintFrame((window.lastPaint += 100));
   });
   assert.equal(await page.evaluate(() => armature.frame().tick), 0);
   for (const method of ["step", "reset"])

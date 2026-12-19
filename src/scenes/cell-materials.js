@@ -1,12 +1,13 @@
 // Linear reflectance, metallic fraction and roughness. The exported Blender
 // batches are keyed by material name. Leave controls and the diffuser live.
 const finishes = {
-  "Warm grey laminate": [[0.245, 0.26, 0.255], 0, 0.63, "laminate"],
-  "Graphite powder coat": [[0.037, 0.053, 0.069], 0.06, 0.55, "powder"],
-  "Anodized aluminum": [[0.62, 0.69, 0.73], 0.92, 0.33, "brushed"],
+  "Warm white markings": [[0.8, 0.85, 0.8], 0.05, 0.5],
+  "Warm grey laminate": [[0.23, 0.22, 0.21], 0.62, 0.58, "steel"],
+  "Graphite powder coat": [[0.026, 0.029, 0.033], 0.06, 0.55, "powder"],
+  "Anodized aluminum": [[0.31, 0.33, 0.35], 0.83, 0.43, "brushed"],
   "Black polymer": [[0.009, 0.014, 0.019], 0, 0.44],
   "ESD graphite": [[0.022, 0.044, 0.049], 0, 0.91, "mat"],
-  "Petrol blue storage": [[0.015, 0.15, 0.18], 0, 0.36],
+  "Petrol blue storage": [[0.032, 0.15, 0.166], 0, 0.42, "resin"],
 };
 
 // The cell has no exported UVs. Project each unindexed triangle onto its
@@ -34,7 +35,7 @@ function projectSurface(T, geometry) {
 // One mipmapped 100 mm tile per finish. Generate locally so spectator
 // rendering never advances any simulation or sensor random stream.
 function surfaceTile(T, finish) {
-  const size = finish === "mat" || finish === "laminate" ? 256 : 128;
+  const size = finish === "steel" ? 512 : finish === "mat" ? 256 : 128;
   const pixels = new Uint8ClampedArray(size * size * 4);
   let seed = 98317;
   const noise = () => {
@@ -42,30 +43,60 @@ function surfaceTile(T, finish) {
     return seed / 4294967296 - 0.5;
   };
   for (let y = 0; y < size; y++) {
-    const streak = finish === "brushed" ? noise() * 55 : 0;
+    const streak =
+      finish === "brushed" || finish === "steel" ? noise() * 55 : 0;
     for (let x = 0; x < size; x++) {
       let value = 222 + streak + noise() * (finish === "powder" ? 60 : 32);
-      if (finish === "mat") {
+      const u = (2 * Math.PI * x) / size,
+        v = (2 * Math.PI * y) / size;
+      if (finish === "resin") {
+        value = 226 + noise() * 39 + 4 * Math.sin(5 * u + Math.cos(v));
+      } else if (finish === "mat") {
         // Fine registration marks at decimetre intervals on the work mat.
         const dx = Math.min(x, size - x),
           dy = Math.min(y, size - y);
         const nearest = Math.min(dx, dy);
-        value = 149 + noise() * 44;
-        if (nearest < 2) value += 35;
+        value =
+          149 +
+          noise() * 44 +
+          7 * Math.sin(64 * (u + v)) * Math.cos(64 * (u - v));
+        if (nearest < 2) value += 65;
+        if (x % 64 < 2 || y % 64 < 2) value += 38;
         if (nearest < 3 && Math.max(dx, dy) <= 19) value += 70;
         // A fine half-step tick along each grid line.
         if (nearest < 10 && Math.abs(Math.max(dx, dy) - size / 2) <= 1)
           value += 58;
-      } else if (finish === "laminate") {
-        // Small mineral flecks under a fine satin finish.
-        const chip = noise();
-        value = 214 + noise() * 23;
-        if (chip < -0.47) value -= 72;
-        if (chip > 0.46) value += 36;
+      } else if (finish === "steel") {
+        // Long grain with interrupted strokes and slower polishing bands.
+        const grain =
+          Math.sin(53 * v + 0.6 * Math.sin(2 * u)) +
+          0.7 * Math.sin(117 * v + u);
+        value =
+          184 +
+          streak * 0.66 +
+          10 * grain +
+          noise() * 63 +
+          6 * Math.cos(3 * v + Math.sin(u));
       }
       const i = (y * size + x) * 4;
       pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
       pixels[i + 3] = 255;
+    }
+  }
+  if (finish === "steel") {
+    // Wrap short hairlines across both tile edges to avoid seams.
+    for (let i = 0; i < 90; i++) {
+      const x0 = (noise() + 0.5) * size,
+        y0 = (noise() + 0.5) * size;
+      const length = 15 + (noise() + 0.5) * 150,
+        slope = noise() * 0.28;
+      for (let j = 0; j < length; j++) {
+        const x = Math.floor(x0 + j) % size,
+          y = Math.floor(y0 + slope * j + size) % size;
+        const index = 4 * (x + y * size);
+        const wear = Math.sin((Math.PI * j) / length) * 0.6;
+        for (let c = 0; c < 3; c++) pixels[index + c] *= 1 - wear;
+      }
     }
   }
   const tile = new T.DataTexture(new Uint8Array(pixels.buffer), size, size);
@@ -94,6 +125,10 @@ export function installCellMaterials(T, cell, createDetails) {
     if (surface) {
       projectSurface(T, mesh.geometry);
       studio.map = surfaceTile(T, surface);
+      if (["steel", "resin", "powder"].includes(surface)) {
+        studio.bumpMap = studio.map;
+        studio.bumpScale = surface === "steel" ? 0.00022 : 0.00009;
+      }
       if (surface !== "mat") studio.roughnessMap = studio.map;
     }
     finishesByName.set(mesh.name, studio);

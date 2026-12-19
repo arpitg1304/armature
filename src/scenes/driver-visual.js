@@ -28,6 +28,7 @@ export function installHardware(T, root, spec) {
   const disk = (parent, r, h, y, color, n = 36) =>
     part(parent, new T.CylinderGeometry(r, r, h, n), color, y);
   if (kind === "plate") {
+    root.userData.plate = { grid, dims, hardware };
     const { travel, diameter } = fasteners[type],
       r = diameter / 2000;
     const bolts = grid.slots.map(([x, , z]) => {
@@ -69,7 +70,7 @@ export function installHardware(T, root, spec) {
   root.add(handle);
   handle.add(spindle);
   const radius = tool.width / 2;
-  disk(handle, radius, 0.057, 0, black);
+  disk(handle, radius, 0.057, 0, black).userData.finish = "grip";
   for (const sign of [-1, 1]) {
     disk(handle, radius + 0.001, 0.004, sign * 0.026, brass);
     disk(handle, radius + 0.0005, 0.003, sign * 0.022, steel);
