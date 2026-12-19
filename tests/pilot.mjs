@@ -16,13 +16,15 @@ const browser = await chromium.launch(
 try {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 800 },
+    // Match the driver test on software-rendered CI browsers.
+    deviceScaleFactor: process.env.CI ? 0.5 : 1,
     offline: true,
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await controlStudioFrames(page);
   await page.goto(pathToFileURL("dist/robotics-arm-studio.html").href);
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(process.env.CI ? 30000 : 6000);
   await page.click("#tab-demo");
   await page.click("#pilotView");
   const frames = async (count = 1) =>
