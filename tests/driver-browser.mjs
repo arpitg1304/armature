@@ -28,6 +28,26 @@ try {
   await page.waitForFunction(
     () => armature.builder.project?.task.blocks[0]?.kind === "fasten",
   );
+  // Enhanced fixture hardware is attached only for a spectator draw.
+  // Switching profiles must not leave additional geometry in either camera.
+  const profiles = await page.evaluate(() => {
+    let time = performance.now();
+    function sample(profile) {
+      const quality = document.getElementById("displayQuality");
+      quality.value = profile;
+      quality.onchange();
+      armature.render();
+      paintFrame((time += 200));
+      return ["overheadFeed", "wristFeed"].map((id) =>
+        document.getElementById(id).toDataURL(),
+      );
+    }
+    const base = sample("performance");
+    const photo = sample("photoreal");
+    const studio = sample("studio");
+    return base.map((image, i) => image === photo[i] && image === studio[i]);
+  });
+  assert.deepEqual(profiles, [true, true]);
   await page.evaluate(() => {
     window.t = performance.now();
     paintFrame(t);

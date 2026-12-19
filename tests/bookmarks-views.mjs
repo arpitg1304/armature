@@ -167,7 +167,14 @@ try {
     const config = JSON.stringify(armature.cameras.config);
     const before = snapshot(),
       views = [];
-    for (const preset of ["perspective", "front", "top", "gripper", "wide"]) {
+    for (const preset of [
+      "perspective",
+      "front",
+      "product",
+      "top",
+      "gripper",
+      "wide",
+    ]) {
       const picker = document.getElementById("workspaceView");
       picker.value = preset;
       picker.dispatchEvent(new Event("change"));
@@ -187,7 +194,7 @@ try {
     };
   });
   assert(cameras.views.slice(1).every((view) => view !== cameras.before));
-  assert.equal(new Set(cameras.views).size, 5);
+  assert.equal(new Set(cameras.views).size, cameras.views.length);
   assert.equal(
     cameras.restored,
     cameras.before,

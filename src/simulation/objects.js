@@ -108,6 +108,7 @@ function createObjectVisual(u, a, l) {
         v.add(V));
     };
   if (a.grid) return machinedMesh(u, a, m);
+  v.userData.partType = a.id;
   if (a.kind === "compound")
     for (let z of a.parts) {
       const material = z.color ? m.clone() : m;

@@ -5,6 +5,7 @@ Your coding agent can build a workcell, run the robot on a copy and use the firs
 <p align="center">
   <a href="https://arpitg1304.github.io/armature/"><strong>Open Studio</strong></a> &nbsp;·&nbsp;
   <a href="https://arpitg1304.github.io/armature/skydive/"><strong>Watch Skydive drive the arm</strong></a> &nbsp;·&nbsp;
+  <a href="https://arpitg1304.github.io/armature/?view=photoreal">Open Photoreal</a> &nbsp;·&nbsp;
   <a href="#what-makes-armature-agent-native">Why agent-native?</a> &nbsp;·&nbsp;
   <a href="https://arpitg1304.github.io/armature/?example=missed-grasp">Fix a missed grasp</a> &nbsp;·&nbsp;
   <a href="#work-with-an-agent">Connect your agent</a> &nbsp;·&nbsp;
@@ -35,6 +36,14 @@ Skydive used the on-screen controls to submit a complete motion plan. Armature s
 You approve edits and runs separately. During a trial, the simulator executes the scripted stages or the approved policy. The agent can use the resulting evidence to decide what to try next.
 
 [Try a failed grasp in your browser](https://arpitg1304.github.io/armature/?example=missed-grasp) · [Connect a local coding agent](#work-with-an-agent) · [Set up Python policy trials](docs/agent-authoring.md#run-a-python-policy-in-studio)
+
+## Explore the kitting cell
+
+[![Franka Panda over a brushed steel workbench with three colored connector blocks, matching targets and a rack of spare parts.](docs/media/photoreal-kitting.png)](https://arpitg1304.github.io/armature/?view=photoreal)
+
+[Open this view in Studio](https://arpitg1304.github.io/armature/?view=photoreal) and press **Run task** to watch the Panda sort the blocks. Drag to orbit or zoom in on the gripper.
+
+Studio rendered this image in the browser. **Snapshot** combines eight samples of the same pose in Photoreal mode. Switching [rendering profiles](docs/reference.md#rendering-quality) leaves the robot’s camera feeds and physics unchanged.
 
 ## Try an industrial workcell
 

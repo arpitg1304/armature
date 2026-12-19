@@ -350,10 +350,14 @@ function applySceneTheme() {
     u &&
       (!kittingCell.visible ||
         kittingCell.userData.framedRobot !== environment.model.id) &&
-      ((cameraDistance = 2.32),
-      (cameraAzimuth = 1.22),
-      (cameraInclination = 1.07),
-      cameraTarget.set(-0.065, 0.245, -0.06),
+      ((cameraDistance = environment.model.id === "panda" ? 1.83 : 2.32),
+      (cameraAzimuth = environment.model.id === "panda" ? 1.26 : 1.22),
+      (cameraInclination = environment.model.id === "panda" ? 1.17 : 1.07),
+      cameraTarget.set(
+        -0.065,
+        environment.model.id === "panda" ? 0.224 : 0.245,
+        -0.06,
+      ),
       (kittingCell.userData.framedRobot = environment.model.id),
       updateViewCamera()),
     kittingCell && (kittingCell.visible = u),
@@ -1371,7 +1375,7 @@ function updateViewCamera() {
       element("cinema").classList.toggle("active", cinemaMode));
   }),
   (element("snapshot").onclick = () => {
-    (renderWorkspace(viewCamera),
+    (renderWorkspace(viewCamera, true),
       renderer.domElement.toBlob(
         (u) =>
           u &&
@@ -2133,9 +2137,9 @@ if (!globalThis.ARMATURE_TEST) {
     stop: stateView.stop,
   };
 }
-function renderWorkspace(camera) {
-  if (!builder || stateView?.active) return drawWorkspace(camera);
-  return builder.drawReview((proposal) => drawWorkspace(camera, proposal));
+function renderWorkspace(camera, still = false) {
+  if (!builder || stateView?.active) return drawWorkspace(camera, undefined, still);
+  return builder.drawReview((proposal) => drawWorkspace(camera, proposal, still));
 }
 const drawWorkspace = globalThis.ARMATURE_TEST
   ? (camera) => renderer.render(scene, camera)
@@ -2149,6 +2153,7 @@ const drawWorkspace = globalThis.ARMATURE_TEST
       generator: environmentGenerator,
       isReplay: () => !!replay || stateView.active,
       getObjects: () => stateView.objects ?? objectVisuals,
+      getFixtures: () => stateView.active ? [] : fixtureVisuals,
       getRobot: () => stateView.robot ?? environment,
       getCell: () => (industrialBench?.visible ? industrialBench : kittingCell),
     });
@@ -2554,7 +2559,16 @@ if (!globalThis.ARMATURE_TEST) {
     save: saveDownload,
     stop: () => demonstrations.pause("Pilot trial ended."),
   });
-  const requestedExample = new URLSearchParams(location.search).get("example");
+  const params = new URLSearchParams(location.search);
+  if (params.get("view") === "photoreal") {
+    const quality = element("displayQuality");
+    quality.value = "photoreal";
+    quality.onchange();
+    const preset = element("workspaceView");
+    preset.value = "product";
+    preset.onchange();
+  }
+  const requestedExample = params.get("example");
   const challengeItem = challenges.find(
     (item) => requestedExample === "pilot-" + item.id,
   );

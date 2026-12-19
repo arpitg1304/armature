@@ -63,6 +63,20 @@ try {
     const overlay = sample("studio");
     inspect.click();
     document.getElementById("contactShading").checked = true;
+    const photo = sample("photoreal");
+    // Inspect the actual pixels handed to PNG export, then check that
+    // the next live frame uses the original camera and shader state.
+    let still;
+    viewport.toBlob = () => {
+      context.drawImage(viewport, 0, 0, preview.width, preview.height);
+      still = preview.toDataURL();
+    };
+    try {
+      document.getElementById("snapshot").click();
+    } finally {
+      delete viewport.toBlob;
+    }
+    const live = sample("photoreal");
     const cinema = sample("cinema");
     const focus = document.getElementById("focusTool");
     const depthAvailable = !focus.parentElement.hidden;
@@ -77,9 +91,12 @@ try {
     const dark = sample("studio");
     return {
       fixed,
+      snapshot: Boolean(still) && (!depthAvailable || still !== photo.view),
+      liveRestored: live.view === photo.view,
       inspection: overlay.view !== noContact.view,
       changed: studio.view !== base.view,
       shadows: studio.view !== noContact.view,
+      reflection: !depthAvailable || photo.view !== cinema.view,
       focus: !depthAvailable || cinema.view !== focused.view,
       noTrails: cinema.view === refocused.view,
       restored: restored.view === base.view,
@@ -88,6 +105,8 @@ try {
           studio,
           noContact,
           overlay,
+          photo,
+          live,
           cinema,
           focused,
           refocused,
@@ -100,10 +119,13 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(result, {
     fixed: true,
+    snapshot: true,
+    liveRestored: true,
     inspection: true,
     changed: true,
     shadows: true,
     focus: true,
+    reflection: true,
     noTrails: true,
     restored: true,
     invariant: [true, true],

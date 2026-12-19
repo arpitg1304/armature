@@ -153,7 +153,7 @@ try {
       "WebGL exposes no reliable per-page GPU memory usage. Frame times are browser cadence, not GPU execution times.",
     profiles: [],
   };
-  for (const profile of ["performance", "studio", "cinema"]) {
+  for (const profile of ["performance", "studio", "cinema", "photoreal"]) {
     const result = await measure(browser, profile);
     report.profiles.push(result);
     const { intervalsMs, ...summary } = result;

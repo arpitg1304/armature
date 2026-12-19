@@ -1,3 +1,6 @@
+import { daylight, workshop } from "./workshop.js";
+import { createBenchReflections } from "./bench-reflections.js";
+import { createPartFinishes } from "./studio-parts.js";
 import { createCollisionView } from "./collision-view.js";
 import { createContactShadows } from "./contact-shadows.js";
 import { createCinema } from "./cinema.js";
@@ -7,23 +10,23 @@ import { createPandaFinishes } from "./panda-finishes.js";
 // locally, without adding geometry or lights to the sensor scene.
 function studioReflections(T, generator) {
   const room = new T.Scene();
-  room.background = new T.Color("#38434e");
+  room.background = new T.Color("#17202a");
   const geometry = new T.BoxGeometry(1, 1, 1);
   const panels = [
     [
       [-1, 3, 1],
       [4, 0.1, 2],
-      [4.5, 4.3, 4],
+      [1.05, 1, 0.95],
     ],
     [
       [-3, 1, -1],
       [0.1, 3, 1],
-      [2.1, 3, 4],
+      [2.6, 3.9, 5.4],
     ],
     [
       [2, 1, -3],
       [2.6, 0.35, 0.1],
-      [5, 6, 7],
+      [7, 6, 5],
     ],
     [
       [3, 0, 2],
@@ -31,6 +34,51 @@ function studioReflections(T, generator) {
       [1.1, 1, 0.9],
     ],
   ];
+  // Skylights and window mullions break up the broad reflections on
+  // the wrist and the brushed deck. The probe is baked once, offline.
+  for (let column = -4; column <= 4; column++) {
+    for (let row = 0; row < 4; row++) {
+      panels.push([
+        [column * 0.61, 0.93 * row - 0.46, -3.45],
+        [0.555, 0.865, 0.04],
+        daylight(T, row, column).toArray(),
+      ]);
+    }
+  }
+  for (const z of [-1.65, -0.85, 0.85, 1.65]) {
+    panels.push([
+      [-1.8, 2.54, z],
+      [2.2, 0.04, 0.115],
+      [6.5, 7.4, 9],
+    ]);
+  }
+  panels.push(
+    [
+      [0.7, 3, -1.3],
+      [4.1, 0.04, 0.22],
+      [11, 10, 9],
+    ],
+    [
+      [-1.2, 0.3, 2.5],
+      [0.44, 2.2, 0.05],
+      [2.8, 3.1, 3.7],
+    ],
+    [
+      [0, -2, 0],
+      [6, 0.05, 6],
+      [0.41, 0.46, 0.51],
+    ],
+    [
+      [0.3, -1.9, 0],
+      [3.8, 0.05, 2.2],
+      [0.12, 0.21, 0.23],
+    ],
+    [
+      [0, -0.88, 2.9],
+      [4.8, 0.16, 0.05],
+      [1.1, 1.26, 1.42],
+    ],
+  );
   for (const [position, scale, color] of panels) {
     const panel = new T.Mesh(geometry, new T.MeshBasicMaterial());
     panel.material.color.setRGB(...color);
@@ -38,7 +86,7 @@ function studioReflections(T, generator) {
     panel.scale.fromArray(scale);
     room.add(panel);
   }
-  const reflections = generator.fromScene(room, 0.04);
+  const reflections = generator.fromScene(room, 0.018);
   for (const panel of room.children) panel.material.dispose();
   geometry.dispose();
   return reflections;
@@ -55,14 +103,26 @@ export function createStudioDisplay({
   getCell,
   getRobot,
   getObjects,
+  getFixtures,
   isReplay,
 }) {
-  const setHand = createPandaFinishes(T);
+  const setParts = createPartFinishes(T);
+  const setPanda = createPandaFinishes(T);
   const shadows = createContactShadows(T, scene);
   const hasDepth =
     renderer.capabilities.isWebGL2 &&
     renderer.extensions.has("EXT_color_buffer_float");
-  let reflections, post;
+  let reflections, post, mirror, room;
+  // Keep the shadow and occlusion kernels in step during a still.
+  const samplePhase = { value: 0 };
+  const hemisphere = scene.children.find((light) => light.isHemisphereLight);
+  const taskLights = [-0.58, -0.24, 0.1].map((x) => {
+    const light = new T.PointLight(0xffebd8, 1, 1.35, 1.5);
+    light.position.set(x, 0.645, -0.53);
+    return light;
+  });
+  const sideLight = new T.PointLight(0xc2deff, 1, 1.6, 2);
+  sideLight.position.set(-0.98, 0.58, -0.19);
   function toggle(id, text, checked) {
     const label = document.createElement("label");
     const input = document.createElement("input");
@@ -88,13 +148,14 @@ export function createStudioDisplay({
   const fallback = document.createElement("p");
   fallback.className = "note";
   fallback.textContent =
-    "Cinema depth effects need WebGL 2 and floating-point color buffers. Using Studio lighting.";
-  const studioFloor = new T.Color("#18242d");
+    "Photoreal and Cinema effects need WebGL 2 and floating-point color buffers. Using Studio lighting.";
+  const studioFloor = new T.Color("#090e12");
   const quality = document.createElement("select");
   quality.id = "displayQuality";
   for (const [id, name] of Object.entries({
     performance: "Performance",
     studio: "Studio",
+    photoreal: "Photoreal",
     cinema: "Cinema",
   }))
     quality.add(new Option(name, id));
@@ -104,8 +165,6 @@ export function createStudioDisplay({
   label.textContent = "Workspace quality";
   const note = document.createElement("p");
   note.className = "note";
-  note.textContent =
-    "Affects the viewport and snapshots only. Recorded cameras stay unchanged.";
   document
     .getElementById("panel-lights")
     .querySelector("h2")
@@ -122,11 +181,22 @@ export function createStudioDisplay({
     );
 
   function resize() {
+    const still = quality.value === "photoreal" && hasDepth;
+    document.getElementById("snapshot").title = still
+      ? "Download a Photoreal PNG from eight samples of this pose"
+      : "Download workspace PNG";
+    note.textContent = still
+      ? "Snapshot combines eight samples of the current pose. Recorded cameras stay unchanged."
+      : "Affects the viewport and snapshots only. Recorded cameras stay unchanged.";
     const performanceMode = quality.value === "performance";
-    const cinema = quality.value === "cinema";
+    const cinema = ["cinema", "photoreal"].includes(quality.value);
     contact.hidden = performanceMode;
     ambient.hidden = focus.hidden = !cinema || !hasDepth;
     fallback.hidden = !cinema || hasDepth;
+    if (quality.value !== "photoreal" && mirror) {
+      mirror.dispose();
+      mirror = null;
+    }
     if (!cinema && post) {
       post.dispose();
       post = null;
@@ -151,7 +221,7 @@ export function createStudioDisplay({
 
   // All capture paths share the scene. Keep the override synchronous and
   // restore the exact sensor materials even when a WebGL draw fails.
-  return function render(camera, proposal) {
+  return function render(camera, proposal, still) {
     const env = getRobot();
     if (
       proposal ||
@@ -159,16 +229,16 @@ export function createStudioDisplay({
       isReplay() ||
       env.config.task === "memory"
     )
-      return draw(camera, proposal);
+      return draw(camera, proposal, still);
     const layer = collisionView(env);
     scene.add(layer);
     try {
-      draw(camera);
+      draw(camera, undefined, still);
     } finally {
       scene.remove(layer);
     }
   };
-  function draw(camera, proposal) {
+  function draw(camera, proposal, still) {
     const cell = getCell();
     if (!cell?.visible || quality.value === "performance")
       return renderer.render(scene, camera);
@@ -177,14 +247,38 @@ export function createStudioDisplay({
     const gridVisible = floorGrid.visible;
     const floorColor = floorMaterial.color;
     const keyIntensity = keyLight.intensity;
+    const fillIntensity = hemisphere.intensity;
+    const kitting = Boolean(cell.userData.setStudioMaterials);
+    const exposure = renderer.toneMappingExposure;
     try {
       scene.environment = reflections.texture;
       floorGrid.visible = false;
       floorMaterial.color = studioFloor;
-      keyLight.intensity *= 0.75;
-      setHand(getRobot(), true);
+      if (kitting) {
+        hemisphere.intensity *= 0.37;
+        keyLight.intensity *= 0.37;
+        renderer.toneMappingExposure *= 0.79;
+        for (const light of taskLights) light.intensity = keyIntensity * 0.024;
+        sideLight.intensity = keyIntensity * 0.036;
+        room ??= workshop(T);
+        room.userData.strip.material.color
+          .setRGB(1, 0.89, 0.75)
+          .multiplyScalar(keyIntensity * 1.5 + 0.08);
+        scene.add(...taskLights, sideLight, room);
+      } else keyLight.intensity *= 0.75;
+      setPanda(getRobot(), true);
+      setParts(
+        proposal?.objects ?? getObjects(),
+        true,
+        proposal ? [] : getFixtures(),
+      );
       cell.userData.setStudioMaterials?.(true);
-      const cinema = quality.value === "cinema";
+      const cinema = ["cinema", "photoreal"].includes(quality.value);
+      const photo = quality.value === "photoreal";
+      if (photo && hasDepth && kitting) {
+        mirror ??= createBenchReflections(T, cell, samplePhase);
+        mirror.draw(renderer, scene, camera);
+      }
       shadows(
         getRobot(),
         proposal?.objects ?? getObjects(),
@@ -196,19 +290,30 @@ export function createStudioDisplay({
       if (
         cinema &&
         hasDepth &&
-        (ambient.firstChild.checked || focus.firstChild.checked)
+        (photo || ambient.firstChild.checked || focus.firstChild.checked)
       ) {
-        post ??= createCinema(T, renderer);
+        post ??= createCinema(T, renderer, samplePhase);
         camera.updateMatrixWorld();
         const distance = focus.firstChild.checked
           ? -getRobot().tcp().applyMatrix4(camera.matrixWorldInverse).z
           : 0;
-        post.draw(scene, camera, distance, ambient.firstChild.checked);
+        post.draw(
+          scene,
+          camera,
+          distance,
+          ambient.firstChild.checked,
+          photo,
+          still === true,
+        );
       } else renderer.render(scene, camera);
     } finally {
       shadows(getRobot(), getObjects(), false, false);
-      setHand(getRobot(), false);
+      setParts(null, false);
+      setPanda(getRobot(), false);
       cell.userData.setStudioMaterials?.(false);
+      if (kitting) scene.remove(...taskLights, sideLight, room);
+      hemisphere.intensity = fillIntensity;
+      renderer.toneMappingExposure = exposure;
       keyLight.intensity = keyIntensity;
       floorMaterial.color = floorColor;
       floorGrid.visible = gridVisible;
