@@ -61,7 +61,11 @@ Open the private link printed in your terminal, select **Agent** and try the sor
 
 ## Can an agent use just the screen?
 
-[Watch Skydive sort two cubes](https://arpitg1304.github.io/armature/skydive/) through the same **Pilot** controls a person uses. Skydive submitted **57 motion steps in one batch**. Armature solved the joint movements and verified both placements in 36.1 seconds of execution. That’s one run, excluding planning and typing.
+[![Skydive submits a motion sequence through Pilot and the Panda sorts two cubes onto matching targets.](docs/media/skydive.gif)](https://arpitg1304.github.io/armature/skydive/)
+
+Skydive used the on-screen **Pilot** controls to submit **57 motion steps in one batch**. Armature solved the joint movements and verified both placements in 36.1 seconds of execution, excluding planning and typing.
+
+*The clip shows one accelerated run. [Watch the full video](https://arpitg1304.github.io/armature/skydive/) or [try it with Skydive](https://arpitg1304.github.io/armature/skydive/#try).*
 
 ## Build locally
 
