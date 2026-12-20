@@ -4,7 +4,7 @@
 
 ## From a chat request to a robot trial
 
-Start with the [two-cube sorting demo](../README.md). Open the [Agent workspace](agent-authoring.md#try-the-agent-workspace), inspect a proposed layout and its task sequence, then test a copy. Connect the [Robotics Agent Harness](agent-authoring.md#run-a-python-policy-in-studio) to replace the scripted sequence with a restricted Python controller and inspect its decisions in replay.
+Follow the [two-cube walkthrough](demos.md#build-a-workcell-in-chat) from chat to a Python policy, or [start with a failed grasp](demos.md#fix-a-missed-grasp). Open the [Agent workspace](agent-authoring.md#try-the-agent-workspace), inspect a proposed layout and its task sequence, then test a copy. Connect the [Robotics Agent Harness](agent-authoring.md#run-a-python-policy-in-studio) to replace the scripted sequence with a restricted Python controller and inspect its decisions in replay.
 
 ## Choose a first run
 
@@ -17,7 +17,30 @@ Start with the [two-cube sorting demo](../README.md). Open the [Agent workspace]
 | Watch a robot complete a task | [Fasten a four-hole plate](examples.md#fasten-a-four-hole-plate) | Engagement, signed turns, remaining gap and tool return |
 | Build a scene by hand | [Studio controls](reference.md) and [object library](agent-authoring.md#search-and-place-library-objects) | Fixed fixtures, moving parts, targets and collision shapes |
 
-The hosted site follows the deployed branch. For examples from this checkout, run `npm ci` and `npm run build` in the repository root. Open `dist/robotics-arm-studio.html` and load an [example project](../examples/) in **Setup → Composer → Open project**.
+## Run offline
+
+For a standalone copy, choose **Tools → About this simulation → Download standalone HTML** in Studio. To build from source, use **Node.js 22+** from the repository root.
+
+```sh
+npm ci
+npm run build
+```
+
+Open `dist/robotics-arm-studio.html` for the simulator or `dist/armature-agent.html` for the offline proposal editor. In the editor, choose **Preview example** to review a two-block sorting task in 3D before applying it. Both files work offline.
+
+To load an [example project](../examples/), choose **Setup → Composer → Open project** in Studio. For live chat, [start a local session](demos.md#work-with-an-agent).
+
+## Explore Studio
+
+| To explore | Start here |
+| --- | --- |
+| Layout and clearance | Browse [191 parts and fixtures](agent-authoring.md#search-and-place-library-objects), import a mesh or [machine a pocket array](agent-authoring.md#machined-fixtures-and-array-loading). |
+| Screen-based control | Open **Teach → Pilot → Challenges**. Try [six exercises](pilot.md) with a human or computer-use agent, replay the attempt and export its measured results. |
+| Demonstrations | Use **Teach** for manual control. Record an episode, scrub the replay and [check the exported dataset](validation.md#independent-dataset-checks). |
+| Failure analysis | Reproduce [a missed grasp](examples.md#try-a-reproducible-failure-first), inspect the first failed check and compare a repair across seeds. |
+| Perception | Calibrate [project cameras](agent-authoring.md#save-and-edit-camera-calibration) or try [a pick with RGB-D alone](examples.md#pick-a-block-with-rgb-d-alone). |
+| Computer use | [Watch Skydive sort two cubes](demos.md#drive-the-arm-from-the-screen) and try the same challenge. |
+| Rendering | [Explore the kitting cell](demos.md#explore-the-kitting-cell) and compare rendering profiles. |
 
 ## Read a run
 
@@ -34,7 +57,15 @@ The hosted site follows the deployed branch. For examples from this checkout, ru
 | Native and browser MuJoCo comparison | Replay the same commands from matched initial states | [Parity method and tolerances](mujoco-parity.md) |
 | Robotics Agent Harness (RAH) | Author projects, run trusted policies, inspect traces and evaluate trials | [Companion checkout](https://github.com/arpitg1304/robotics-agent-skills/tree/main/harness) |
 
+Standard Studio supports Franka Panda, SO-101, UR5e and xArm 6. It uses velocity-limited kinematic servos and Cannon-es contacts by default. Panda also has an experimental constraint-dynamics mode. Dynamics Studio supports Panda and SO-101 block transfers.
+
+## Can one policy handle different part sizes?
+
+The [mixed-width benchmark](../benchmarks/README.md) generates four public Panda workcells with two to five cubes. The same policy must place and release every cube. Open a generated project in Studio to inspect its geometry, then score the Python policy with `rah bench run` in a matching Robotics Agent Harness checkout. The first track uses a noisy tracker and allows no resets.
+
 ## Develop and maintain
+
+Edit `src/` and rebuild. Run `npm test` for core checks and `npm run test:fastening` with Chrome installed for the driver examples, failure cases and replay.
 
 - [Architecture](architecture.md) follows data from a draft through a trial and explains the boundaries between the browser, local processes and the harness.
 - [Validation](validation.md) maps checks to commands and describes the limits of the evidence.

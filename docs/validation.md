@@ -92,7 +92,9 @@ The [capture script](../scripts/readme-agent.mjs) types two fixed prompts into S
 
 With FFmpeg on your path, run `node scripts/readme-agent.mjs` to regenerate [authoring.gif](media/authoring.gif) and [policy.gif](media/policy.gif). Check the prompts, proposed sequence, policy diff and final placement result at README width. The clips use accelerated playback and camera crops. For a live model session, [connect Codex to Studio](agent-authoring.md#chat-with-codex-inside-studio). Its proposals may differ.
 
-## Reproduce the README motion clips
+## Reproduce the fastening and packing clips
+
+These commands generate the GIFs in the [workcell walkthroughs](demos.md#try-an-industrial-workcell). The README opener is a separate WebGL recording of the default kitting task in Photoreal mode. It samples every 12 ticks starting at tick 6 and ends at tick 1,170.
 
 With Chrome installed and FFmpeg on your path, run these commands from the Armature root.
 
