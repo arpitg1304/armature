@@ -1,5 +1,5 @@
 import { comparisonQueue } from "./studio-comparison.mjs";
-import { policyRuntime } from "./studio-runtime.mjs";
+import { derivePolicy, policyRuntime } from "./studio-runtime.mjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -137,7 +137,10 @@ export async function serve(provider = "local", embeddedCli = null) {
       const chunks = [];
       let length = 0;
       for await (const chunk of req) {
-        if ((length += chunk.length) > (agent ? 131072 : 2097152))
+        if (
+          (length += chunk.length) >
+          (agent ? 131072 : req.url === "/derive" ? 9 * 1024 * 1024 : 2097152)
+        )
           return fail(413, "Payload too large");
         chunks.push(chunk);
       }
@@ -177,6 +180,13 @@ export async function serve(provider = "local", embeddedCli = null) {
       poll?.({});
       if (active?.sent) finish(409, { ok: false, error: "Studio closed." });
       return send(200, {});
+    }
+    if (req.url === "/derive") {
+      try {
+        return send(200, await derivePolicy(body.report));
+      } catch (error) {
+        return fail(400, error.message);
+      }
     }
     if (req.url === "/policy") {
       try {

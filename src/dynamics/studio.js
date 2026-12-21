@@ -1,6 +1,12 @@
 (() => {
   const el = (id) => document.getElementById("dyn" + id);
   const spectator = window.armature.spectator;
+  // Dynamics shares the workspace renderer. Expose its existing control
+  // here because the standard Studio sidebar is hidden in this edition.
+  const quality = document.getElementById("displayQuality");
+  el("Mode").after(quality.labels[0], quality);
+  quality.value = "photoreal";
+  quality.onchange();
   const worker = window.ArmatureMuJoCo.create();
   const manual = () => el("Mode").value === "manual";
   let scene,

@@ -32,8 +32,8 @@ function seededRandom(u) {
   };
 }
 var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
-  RobotEnvironment = class {
-    static supportsMatchedScene = true;
+  // Shared link tree and joint solvers, independent of any physics world.
+  RobotKinematics = class {
 
     constructor(u, a = "panda") {
       ((this.T = u),
@@ -68,8 +68,7 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
         (this.q = this.model.home.slice()),
         (this.target = this.q.slice()),
         (this.qdot = Array(this.dof).fill(0)),
-        this.fk(),
-        this.reset({ seed: 1 }));
+        this.fk());
     }
     fk(u = this.q) {
       for (let a of this.joints)
@@ -176,6 +175,13 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
         }
       }
       return (this.fk(), { q: x, residual: z });
+    }
+  },
+  RobotEnvironment = class extends RobotKinematics {
+    static supportsMatchedScene = true;
+    constructor(T, model = "panda") {
+      super(T, model);
+      this.reset({ seed: 1 });
     }
     get capabilities() {
       return capabilities(this.model.id);
@@ -702,4 +708,4 @@ var clamp = (u, a, l) => Math.max(a, Math.min(l, u)),
     getSpec: getObjectSpec,
     types: Object.keys(OBJECT_TYPES),
   }));
-export { PANDA_JOINT_NAMES, seededRandom, RobotEnvironment };
+export { PANDA_JOINT_NAMES, seededRandom, RobotEnvironment, RobotKinematics };

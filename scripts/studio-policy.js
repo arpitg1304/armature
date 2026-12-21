@@ -41,6 +41,9 @@ const template = `
 <aside><small>Controller</small><select id="policyMode" aria-label="Evaluation controller"><option value="python">Python · Panda tracker</option><option value="baseline">Scripted · Studio stages</option></select>
 <strong id="policyScene"></strong>
 <p id="policyHelp"></p>
+<div id="policyPilot"><button id="policyDerive">Generate from Pilot JSON</button>
+<input type="file" id="policyPilotFile" accept=".json,application/json" hidden>
+<p>Replay a single cube or colour sorting demo locally. Review a tracker policy for flat benches.</p></div>
 <small>Latest trial</small><p id="policyResult">No trial yet</p><ol id="policySteps"></ol>
 <button id="policyReport" hidden>Save report JSON</button><details><summary>Session audit</summary><pre id="policyAudit"></pre></details>
 </aside></div>
@@ -78,7 +81,8 @@ export function mountPolicy(root, { post, offline, pending }) {
   open.id = "policyOpen";
   open.innerHTML = "Python policy <span>Open editor ↗</span>";
   root.getElementById("status").after(open);
-  let proposal,
+  let deriving = false,
+    proposal,
     job,
     previous,
     revision = 1;
@@ -189,6 +193,8 @@ export function mountPolicy(root, { post, offline, pending }) {
         ? (offline ? "Start npm run studio for policy trials. " : "") +
           "Restricted Python · noisy tracker · 3,600 ticks. Checks settled placement and release. Use the starter syntax. No files, network or extra imports."
         : "Run the project's scripted stages and timeouts on a copy. The Python draft is ignored.";
+    el("Pilot").hidden = offline || mode.value !== "python";
+    el("Derive").disabled = locked || deriving || !!pending();
     el("Compare").hidden = offline || mode.value !== "python";
     el("Compare").disabled = locked || !draft || !!pending();
     el("Starter").disabled = locked || code.value === starter;
@@ -459,11 +465,61 @@ export function mountPolicy(root, { post, offline, pending }) {
   el("Allow").onclick = () => {
     if (job?.waiting) execute(job);
   };
+  const pilotFile = el("PilotFile");
+  el("Derive").onclick = () => pilotFile.click();
+  pilotFile.onchange = async () => {
+    const file = pilotFile.files[0];
+    pilotFile.value = "";
+    if (!file || deriving || job || proposal || pending()) return;
+    const initial = revision;
+    deriving = true;
+    render();
+    message.textContent = "Replaying joint commands and checking placement…";
+    try {
+      if (file.size > 8 * 1024 * 1024)
+        throw Error("Pilot report exceeds 8 MiB.");
+      const report = JSON.parse(await file.text());
+      const response = await post("derive", { report });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw Error(result.error);
+      if (
+        !modal.open ||
+        initial !== revision ||
+        job ||
+        proposal ||
+        pending() ||
+        mode.value !== "python"
+      )
+        throw Error("Editor changed. Select the report again.");
+      if (code.value === result.source) {
+        message.textContent =
+          "Replay verified. The current draft already matches.";
+        return;
+      }
+      clearResult();
+      proposal = { source: result.source, localPilot: true };
+      diff(result.source);
+      const { ticks, jawOffsetMm, contacts } = result.skill;
+      message.textContent =
+        "Verified " +
+        ticks +
+        " ticks · " +
+        contacts.length +
+        " grasps · " +
+        jawOffsetMm +
+        " mm jaw offset. Accept to edit or export.";
+    } catch (error) {
+      if (!job && !proposal) message.textContent = error.message;
+    } finally {
+      deriving = false;
+      render();
+    }
+  };
   el("Accept").onclick = () => {
     if (
       !proposal ||
-      !project() ||
-      proposal.revision !== authoring.revision(project()) ||
+      (!proposal.localPilot &&
+        (!project() || proposal.revision !== authoring.revision(project()))) ||
       pending()
     )
       return stop("Stale proposal.");
@@ -557,7 +613,7 @@ export function mountPolicy(root, { post, offline, pending }) {
     if (source === args.source)
       return { ok: false, error: "No policy changes." };
     clearResult();
-    proposal = args;
+    proposal = { source: args.source, revision: args.revision };
     show();
     diff(args.source);
     message.textContent =

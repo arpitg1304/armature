@@ -38,6 +38,12 @@ In **Photoreal**, click **Snapshot** to save a PNG at the current render resolut
 
 View presets and workspace quality leave sensor calibration, recorded RGB and physics unchanged. Work lights and sensor exposure affect the images captured by cameras.
 
+### Policy playback
+
+Python policy playback starts in Photoreal when supported. Use **Replay quality** next to the view selector to lower GPU load. Calibrated camera angles reconstruct the recorded poses using the project's camera mounts and intrinsics. They bypass spectator postprocessing and do not reproduce recorded pixels.
+
+For an embedded viewer, call `const view = window.armature.createPolicyView(canvas, project, { quality: "photoreal" })`. Read `view.quality` for the active profile after fallback. Call `view.setQuality("performance")` and redraw with `view.draw(frames, index, "cell")` to change profiles while paused. Release its WebGL context with `view.dispose()` when closing the viewer.
+
 ## Collision geometry and inertia
 
 In **Lights → Inspect live collisions**, green outlines mark part proxies, orange marks finger bodies, and blue marks authored, insertion and trial fixtures. Pink dots show the mass centres of dynamic bodies. The overlay reads live solver shapes and offsets. It disappears during replay, memory tasks and sensor capture.

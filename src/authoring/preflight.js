@@ -73,18 +73,28 @@ function fixtureDistance(T, env, { entity, body, bounds }) {
   if (spec.kind !== "compound") return (point) => bounds.distanceToPoint(point);
   const inverse = new T.Quaternion().copy(body.quaternion).invert();
   const local = new T.Vector3();
-  const boxes = spec.parts.map(({ offset, size }) =>
-    new T.Box3().setFromCenterAndSize(
-      new T.Vector3(...offset).multiplyScalar(entity.scale),
+  const probe = new T.Vector3();
+  const boxes = spec.parts.map(({ offset, size, yaw = 0 }) => {
+    const center = new T.Vector3(...offset).multiplyScalar(entity.scale);
+    const box = new T.Box3().setFromCenterAndSize(
+      new T.Vector3(),
       new T.Vector3(...size).multiplyScalar(entity.scale),
-    ),
-  );
+    );
+    const undoYaw = new T.Quaternion().setFromAxisAngle(
+      new T.Vector3(0, 1, 0),
+      -yaw,
+    );
+    return (point) =>
+      box.distanceToPoint(
+        probe.copy(point).sub(center).applyQuaternion(undoYaw),
+      );
+  });
   return (point) => {
     const lower = bounds.distanceToPoint(point);
     if (lower >= 0.025) return lower;
     local.copy(point).sub(body.position).applyQuaternion(inverse);
     let gap = Infinity;
-    for (const box of boxes) gap = Math.min(gap, box.distanceToPoint(local));
+    for (const distance of boxes) gap = Math.min(gap, distance(local));
     return gap;
   };
 }

@@ -198,6 +198,18 @@ function createPandaDynamics(s, e) {
       hinges: b,
       sliders: D,
       read: L,
+      setFingerForceLimit(newtons) {
+        if (
+          !Number.isFinite(newtons) ||
+          newtons <= 0 ||
+          newtons > 20 * s.config.effortScale
+        )
+          throw Error("Finger force exceeds the actuator envelope.");
+        for (const { s: slider } of D) {
+          slider.equationZ.minForce = -newtons * n;
+          slider.equationZ.maxForce = newtons * n;
+        }
+      },
       substeps: t / 30,
       dt: n,
       baseProxy: p,
@@ -265,7 +277,7 @@ function createPandaDynamics(s, e) {
           jointEffortNm: b.map((g) => -g.motorEquation.multiplier),
           jointEffortLimitNm: b.map((g) => g.motorEquation.maxForce / n),
           fingerForceN: D.map(({ s: g }) => g.equationZ.multiplier),
-          fingerForceLimitN: 20 * (s.config.effortScale ?? 1),
+          fingerForceLimitN: D[0].s.equationZ.maxForce / n,
           trackingError: s.target.slice(0, s.n).map((g, q) => g - s.q[q]),
         };
       },

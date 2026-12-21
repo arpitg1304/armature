@@ -2,6 +2,8 @@
 
 Open `dist/armature-dynamics.html` in Chrome. The local page contains the Studio renderer, the official MuJoCo 4.1.0 WebAssembly module and two compiled Menagerie scenes. After the build, the entire experiment runs locally in a browser worker with networking disabled. Python is needed only to compile the scenes and produce the example joint targets.
 
+Dynamics Studio starts in Photoreal where supported. Choose **Performance** under **Workspace quality** if playback slows down. Changing quality leaves the MuJoCo worker and its timestep unchanged.
+
 ## First experiment
 
 1. Choose Franka Panda or SO-101 and press **Run**. The demo sends joint targets at 30 Hz. MuJoCo advances the robot and the 60 g block at 480 Hz.

@@ -1,9 +1,19 @@
+import { spawnSync } from "node:child_process";
 import { readPilotReport } from "../src/teleop/pilot-import.js";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { controlStudioFrames } from "./studio-frames.mjs";
+function extract(report, ok = true) {
+  const result = spawnSync(process.execPath, ["dist/armature-experiment.mjs"], {
+    input: JSON.stringify({ op: "pilotSkill", report }),
+    encoding: "utf8",
+    timeout: 20000,
+  });
+  assert.equal(result.status, ok ? 0 : 2, result.stdout + result.stderr);
+  return JSON.parse(result.stdout);
+}
 const browser = await chromium.launch(
   process.env.CI ? {} : { channel: "chrome" },
 );
@@ -123,6 +133,42 @@ try {
     runs.push(fast);
   }
   assert.deepEqual(runs[0].frames, runs[1].frames);
+  const { skill } = extract(runs[0]);
+  assert.deepEqual(skill.order, [0, 1]);
+  assert.equal(skill.jawOffsetMm, 3);
+  const edited = structuredClone(runs[0]);
+  edited.frames[11]["observation.tcp"][1] += 0.001;
+  assert.match(
+    extract(edited, false).errors[0].message,
+    /Replay mismatch at tick 11/,
+  );
+  delete edited.frames[11].action;
+  assert.match(extract(edited, false).errors[0].message, /Missing action/);
+  if (process.env.ARMATURE_TEST_POLICY) {
+    const { serve } = await import("../scripts/studio.mjs");
+    const session = await serve();
+    try {
+      const editor = await browser.newPage();
+      await editor.goto(session.url);
+      const el = (id) => editor.locator("#agentReview #policy" + id);
+      await el("Open").click();
+      const initial = await el("Code").inputValue();
+      await el("PilotFile").setInputFiles({
+        name: "sort.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(runs[0])),
+      });
+      await el("Accept").waitFor({ timeout: 15000 });
+      assert.equal(await el("Code").inputValue(), initial);
+      await el("Accept").click();
+      assert.match(await el("Code").inputValue(), /grip_width_m/);
+      await el("Undo").click();
+      assert.equal(await el("Code").inputValue(), initial);
+      await editor.close();
+    } finally {
+      session.close();
+    }
+  }
   await page.click("#pilotDismiss");
   await page.click("#pilotChallenges");
   const upload = (payload) =>
@@ -219,6 +265,12 @@ try {
   assert.equal(completed.mode, "screen");
   assert.equal(completed.outcome, "passed");
   assert.equal(completed.commands.length, 7);
+  assert.deepEqual(extract(completed).skill.order, [0]);
+  assert.match(
+    extract({ ...assisted, outcome: "passed", grade: completed.grade }, false)
+      .errors[0].message,
+    /placement checks/,
+  );
   await restart();
   await exercise(Array(60).fill("X10 X0").join(" "));
   const exhausted = await report();

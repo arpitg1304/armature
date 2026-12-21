@@ -117,3 +117,15 @@ A **drop** requires loss of both-finger contact outside an Open command and a fa
 - **Recovery rate** divides recoveries by drops. A dash means there were no drops.
 - **Commands per part** divides accepted commands by part count on passed attempts. **Mean error** averages final 3D target distances.
 - **Active time** divides time executing commands by total elapsed wall time. Idle time includes observation, typing and pauses. **Help per 100 commands** uses manually logged interventions.
+
+## Generate a Python policy from a demonstration
+
+Use a matching [Robotics Agent Harness](https://github.com/arpitg1304/robotics-agent-skills) checkout alongside Armature. For another location set `ARMATURE_RAH_HOME` to the checkout root. Run `npm run studio` and open the private local URL. The companion uses Python and Node locally. No model account is required.
+
+1. Export a completed **Single cube** or **Colour sorting** run from **Teach → Pilot → Report**. You can reuse a saved Pilot JSON.
+2. In a fresh session choose **Agent → Preview example → Apply changes** to set up the two-colour workcell. Applying the example replaces your current draft, so export any work you want to keep first.
+3. Open **Python policy → Generate from Pilot JSON** and select your recording. The companion rebuilds the preset and replays the joint targets. It checks measured states and placement independently of the recorded pass flag.
+4. Inspect the diff. **Accept draft** updates the editor. **Undo edit** restores the previous draft. **Export .py** saves the policy.
+5. Choose **Review run → Approve once** to run against a copy of the current Composer workcell. Inspect the result and playback. Use [RAH Bench](https://github.com/arpitg1304/robotics-agent-skills/blob/main/harness/BENCH.md) to evaluate changed layouts.
+
+This is a template for flat Panda cube transfers. It adapts grasp order, jaw offset and carry speed from the replay. It uses a noisy tracker and public goal relations during execution. A screen-only recording does not make the derived controller a screen-only agent. The compiler skips intermediate regrips and does not learn recovery, perception or obstacle avoidance. A replay match provides no proof of who operated the controls.

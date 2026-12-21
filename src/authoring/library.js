@@ -1,3 +1,5 @@
+import workcell from "../generated/workcell-catalog.js";
+
 // Composer library v1. IDs are part of saved projects. Give incompatible
 // geometry a new ID so an old recipe never silently changes shape.
 //
@@ -1004,4 +1006,62 @@ for (const [name, columns, rows, size, color] of [
     color,
     "batch pocket slots indexed " + name,
   );
+}
+
+// Workcell geometry has its own IDs. In particular, lib_bearing_* are balls.
+
+const families = {
+  spacer: ["Turned spacer", steel, "sleeve bushing alloy"],
+  "sealed-bearing": ["Sealed bearing", steel, "ring steel race"],
+  "locating-pin": ["Locating pin", white, "shaft dowel steel"],
+  "keyed-housing": ["Keyed socket", white, "connector housing contacts"],
+  "angle-bracket": ["Angle bracket", blue, "mounting slotted alloy"],
+};
+for (const record of workcell.records) {
+  const {
+    id,
+    family,
+    dims,
+    mass,
+    parts,
+    grasp,
+    features,
+    symmetry,
+    limits,
+    moments,
+  } = record;
+  const [name, color, tags] = families[family];
+  const type = "lib_wc_" + id.replaceAll("-", "_");
+  const size = features.bore_m
+    ? dims[0] * 1000 + " × " + features.bore_m * 1000 + " mm"
+    : features.columns
+      ? "2 × " + features.columns
+      : Math.round(dims[2] * 10000) / 10 + " mm";
+  LIBRARY[type] = {
+    label: name + " · " + size,
+    category: "Workcell Parts",
+    role: "part",
+    kind: parts ? "compound" : "cylinder",
+    dims,
+    height: dims[1],
+    grip: grasp.span,
+    ...(parts ? { parts } : { radius: dims[0] / 2 }),
+    color,
+    mass,
+    friction: 0.5,
+    tags: [
+      ...tags.split(" "),
+      id,
+      ...(features.bore_m ? ["bore", features.bore_m * 1000 + "mm"] : []),
+    ],
+    workcell: {
+      id,
+      revision: workcell.revision,
+      grasp,
+      features,
+      symmetry,
+      limits,
+    },
+    moments,
+  };
 }

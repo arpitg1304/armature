@@ -84,6 +84,7 @@ export function searchLibrary({ offset = 0, ...filters } = {}) {
           ...geometry,
           ...(spec.grid ? { grid: spec.grid } : {}),
           ...(spec.hardware ? { hardware: spec.hardware } : {}),
+          ...(spec.workcell ? {workcell:spec.workcell} : {}),
           parts: spec.parts,
           radius: spec.radius,
         }),

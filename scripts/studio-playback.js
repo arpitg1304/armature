@@ -8,7 +8,8 @@ const template = `
 #playHud>*{border-radius:7px;background:#101c25e8;padding:7px 10px;font:600 11px/1.3 system-ui;letter-spacing:.04em}
 #playHud #playStatus{color:#bdf980}
 #playHud #playStatus[data-error=true]{color:#ffb090}
-#playHud #playAngle{margin:0 0 0 auto;width:auto;color:#d7e8ec;pointer-events:auto}
+#playHud select{margin:0;width:auto;min-width:0;color:#d7e8ec;pointer-events:auto}
+#playHud #playQuality{margin-left:auto;max-width:29%}
 #playStep{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #playTelemetry{bottom:10px;font:11px/1.4 ui-monospace,monospace;color:#e3eef2;flex-wrap:wrap}
 #playTelemetry span{background:#0c1921dd;border-radius:5px;padding:5px 8px}
@@ -55,6 +56,7 @@ const template = `
 <div id="playStage">
 <div id="playCanvas"></div>
 <div id="playHud"><span id="playStatus">BUFFERING</span><span id="playStep"></span>
+<select id="playQuality" aria-label="Replay quality"><option value="photoreal">Photoreal</option><option value="cinema">Cinema</option><option value="studio">Studio</option><option value="performance">Performance</option></select>
 <select id="playAngle" aria-label="View angle"><option value="cell">Workcell</option><option value="tool">Follow tool</option><option value="top">Top</option></select></div>
 <div id="playTelemetry"><span id="playGrip"></span><span id="playTCP"></span><button id="playSource" title="Show line in policy"></button></div>
 </div>
@@ -165,7 +167,11 @@ export function playback(root, api, download) {
       const canvas = document.createElement("canvas");
       canvas.setAttribute("aria-label", "Panda policy playback");
       el("playCanvas").replaceChildren(canvas);
-      run.renderer = window.armature.createPolicyView(canvas, run.project);
+      const quality = el("playQuality");
+      run.renderer = window.armature.createPolicyView(canvas, run.project, {
+        quality: quality.value,
+      });
+      quality.value = run.renderer.quality;
     }
     run.renderer.draw(frames, index, el("playAngle").value);
     const last = index === frames.length - 1;
@@ -286,6 +292,11 @@ export function playback(root, api, download) {
       pause();
       draw();
     } else play();
+  };
+  el("playQuality").onchange = ({ target }) => {
+    if (!run?.renderer) return;
+    target.value = run.renderer.setQuality(target.value);
+    draw();
   };
   el("playAngle").onchange = draw;
   el("playSeek").oninput = (e) => seek(Number(e.target.value));

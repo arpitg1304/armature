@@ -32,6 +32,14 @@ try {
   for (const robot of ["panda", "so101"]) {
     if (robot !== "panda") await page.selectOption("#dynRobot", robot);
     await ready();
+    if (robot === "panda") {
+      assert.equal(
+        await page.locator("#displayQuality").inputValue(),
+        "photoreal",
+      );
+      // Physics tests advance one tick per draw, including in software WebGL.
+      await page.selectOption("#displayQuality", "performance");
+    }
     const start = await state();
     assert.equal(start.robot, robot);
     assert.equal(start.step, 0);

@@ -9,7 +9,7 @@ const options = {
   target: "es2022",
   minify: false,
   legalComments: "inline",
-  loader: { ".b64": "text" },
+  loader: { ".b64": "text", ".css": "text" },
 };
 const worker = await build({
   ...options,
@@ -22,7 +22,7 @@ const stamp =
 const workerSource = stamp + simulationBundle;
 const app = await build({
   ...options,
-  entryPoints: ["src/main.js"],
+  entryPoints: ["src/boot.js"],
   plugins: [
     {
       name: "inline-worker",
@@ -119,3 +119,9 @@ await build({
   write: true,
   outfile: "dist/armature-experiment.mjs",
 });
+
+// File launchers may drop URL queries. Keep the actual simulator in one file.
+await fs.writeFile(
+  "dist/dual-panda.html",
+  '<!doctype html><meta charset="utf-8"><title>Dual Panda</title><meta http-equiv="refresh" content="0;url=robotics-arm-studio.html?example=dual-panda"><a href="robotics-arm-studio.html?example=dual-panda">Open Dual Panda</a>\n',
+);

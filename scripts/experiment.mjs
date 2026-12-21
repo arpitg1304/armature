@@ -1,3 +1,4 @@
+import { pilotSkill } from "../src/teleop/pilot-skill.js";
 import { experiment, invalid } from "../src/authoring/experiment.js";
 async function main() {
   const chunks = [];
@@ -12,6 +13,13 @@ async function main() {
     request = JSON.parse(Buffer.concat(chunks));
   } catch {
     return invalid("Malformed JSON.");
+  }
+  if (request?.op === "pilotSkill") {
+    try {
+      return { ok: true, skill: pilotSkill(globalThis.THREE, request.report) };
+    } catch (error) {
+      return invalid(error.message, "/report");
+    }
   }
   return experiment(globalThis.THREE, request);
 }

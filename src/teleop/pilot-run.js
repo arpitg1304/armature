@@ -38,7 +38,7 @@ export function gradePilot(robot) {
   };
 }
 
-function snapshot(robot) {
+export function snapshot(robot) {
   const o = robot.observe();
   return {
     _simulationStep: robot.steps,

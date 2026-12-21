@@ -40,3 +40,9 @@ python3 harness/bin/rah bench run mixed-width-v1 --episodes 1 \
 ```
 
 Remove `--episodes 1` for the full public set. Read `rows` for per-seed measurements and failed policy checks. The matching harness guide (`harness/BENCH.md` in robotics-agent-skills) covers the observation boundary and operator verification. The public generator and evaluator run locally. Keep private evaluation on a separate operator-controlled system.
+
+## Test a change in pickup positions
+
+[Shifted blocks](shifted-blocks-v1.json) keeps the 30, 42 and 54 mm cubes, materials and color targets fixed. Seeds 42–45 repeat one development layout with the same X coordinate of 25 mm. Each other seed moves each cube independently to X between −65 and −30 mm and offsets its Z position by up to 15 mm. The ranges are public. The verifier samples the actual test seeds after policy selection.
+
+Generate a development scene with `node benchmarks/generate.mjs shifted-blocks-v1 --seed 42`. Use the matching RAH experiment verifier to compare frozen policies.

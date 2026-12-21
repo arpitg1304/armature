@@ -1,3 +1,4 @@
+import { workcellMesh } from "../scenes/workcell-parts.js";
 import { machinedMesh } from "../scenes/machined.js";
 import { LIBRARY } from "../authoring/library.js";
 import { installPartInertia } from "./part-inertia.js";
@@ -74,7 +75,11 @@ function addObjectCollisionShapes(u, a, l) {
     m = (x, w) => new M4(x * l, x * l, w * l, 24);
   if (a.kind === "compound")
     for (let x of a.parts)
-      u.addShape(v(x.size), new R(...x.offset.map((w) => w * l)));
+      u.addShape(
+        v(x.size),
+        new R(...x.offset.map((w) => w * l)),
+        x.yaw ? u.quaternion.clone().setFromEuler(0, x.yaw, 0) : undefined,
+      );
   else if (a.kind === "box") u.addShape(v(a.dims));
   else if (a.kind === "sphere") u.addShape(new Of(a.radius * l));
   else if (a.kind === "bottle")
@@ -89,6 +94,7 @@ function addObjectCollisionShapes(u, a, l) {
   installPartInertia(u, a, l);
 }
 function createObjectVisual(u, a, l) {
+  if (a.workcell) return workcellMesh(u, a, l);
   let v = new u.Group(),
     m = new u.MeshStandardMaterial({
       color: l,

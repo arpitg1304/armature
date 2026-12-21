@@ -1,0 +1,38 @@
+{
+  "id": "shifted-blocks-v1",
+  "version": 1,
+  "description": "Sort three fixed cubes from one pickup column. Verification moves the pickup column and jitters each row.",
+  "instruction": "Place each block in its matching color zone and release it. Use the tracker to locate each pickup. Pickup locations can change at evaluation.",
+  "robotId": "panda",
+  "engine": "cannon",
+  "physicsMode": "kinematic",
+  "contactModel": "legacy",
+  "objective": "placement-v1",
+  "track": "tracker",
+  "publicSeeds": [42, 43, 44, 45],
+  "budgets": {
+    "ticks": 3600,
+    "readBudget": 8,
+    "timeoutSeconds": 30,
+    "resets": 0
+  },
+  "generator": {
+    "parts": [3, 3],
+    "densityKgPerM3": [800, 800],
+    "friction": [0.85, 0.85],
+    "sourceXmm": [25, 25],
+    "targetXmm": [185, 185],
+    "rowPitchMm": 130,
+    "rowJitterMm": 0,
+    "zoneMm": 100,
+    "widthsMm": [30, 42, 54],
+    "heldOutXmm": [-65, -30],
+    "heldOutZOffsetMm": [-15, 15]
+  },
+  "scoring": {
+    "metric": "episode_success_rate",
+    "toleranceMm": 18,
+    "holdTicks": 15,
+    "requires": ["all_goals", "full_footprint", "released", "settled"]
+  }
+}

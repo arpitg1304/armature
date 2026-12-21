@@ -4,9 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const spec = JSON.parse(
-  readFileSync(new URL("mixed-width-v1.json", import.meta.url)),
-);
+const tasks = ["mixed-width-v1", "shifted-blocks-v1"];
 const engine = fileURLToPath(
   new URL("../dist/armature-experiment.mjs", import.meta.url),
 );
@@ -31,7 +29,9 @@ function request(input) {
   return report;
 }
 
-function generate(seed, count) {
+function generate(spec, seed, count) {
+  const shifted = spec.id === "shifted-blocks-v1";
+  const privateLayout = shifted && !spec.publicSeeds.includes(seed);
   const g = spec.generator;
   // Named integer samples keep layouts stable if unrelated fields are added.
   const sample = (key, [low, high]) => {
@@ -50,27 +50,33 @@ function generate(seed, count) {
     }
     return a;
   };
-  const destinations = shuffle(rows, "goal");
+  const destinations = shifted ? rows : shuffle(rows, "goal");
   const z = (i, key) =>
     ((i - (count - 1) / 2) * g.rowPitchMm +
       sample(key, [-g.rowJitterMm, g.rowJitterMm])) /
     1000;
   // Draw one small and one large cube, then distribute them among the rows.
-  const widths = shuffle(
-    rows.map((i) =>
-      sample(
-        "width" + i,
-        i === 0 ? [g.widthMm[0], 34] : i === 1 ? [46, g.widthMm[1]] : g.widthMm,
-      ),
-    ),
-    "order",
-  );
+  const widths = shifted
+    ? g.widthsMm
+    : shuffle(
+        rows.map((i) =>
+          sample(
+            "width" + i,
+            i === 0
+              ? [g.widthMm[0], 34]
+              : i === 1
+                ? [46, g.widthMm[1]]
+                : g.widthMm,
+          ),
+        ),
+        "order",
+      );
   const { project, revision } = request({ op: "inspect" });
   const operations = [
     {
       op: "configure",
       changes: {
-        name: "Mixed-width sorting",
+        name: shifted ? "Shifted blocks" : "Mixed-width sorting",
         seed,
         robotId: spec.robotId,
         physicsMode: spec.physicsMode,
@@ -100,9 +106,13 @@ function generate(seed, count) {
           color,
           dimensions: [width, width, width],
           position: [
-            sample("sourceX" + i, g.sourceXmm) / 1000,
+            sample("sourceX" + i, privateLayout ? g.heldOutXmm : g.sourceXmm) /
+              1000,
             width / 2,
-            z(i, "sourceZ" + i),
+            z(i, "sourceZ" + i) +
+              (privateLayout
+                ? sample("offsetZ" + i, g.heldOutZOffsetMm) / 1000
+                : 0),
           ],
           mass,
           friction,
@@ -140,12 +150,15 @@ function main() {
     allowPositionals: true,
     options: { seed: { type: "string" }, count: { type: "string" } },
   });
-  if (positionals.length !== 1 || positionals[0] !== spec.id)
+  if (positionals.length !== 1 || !tasks.includes(positionals[0]))
     throw Error(
-      "Usage: node benchmarks/generate.mjs mixed-width-v1 --seed N [--count 2..5]",
+      "Usage: node benchmarks/generate.mjs <mixed-width-v1|shifted-blocks-v1> --seed N [--count N]",
     );
   if (!/^\d+$/.test(values.seed) || Number(values.seed) > 4294967295)
     throw Error("Expected an unsigned 32-bit --seed.");
+  const spec = JSON.parse(
+    readFileSync(new URL(positionals[0] + ".json", import.meta.url)),
+  );
   const seed = Number(values.seed);
   const [min, max] = spec.generator.parts;
   if (
@@ -154,12 +167,14 @@ function main() {
       Number(values.count) < min ||
       Number(values.count) > max)
   )
-    throw Error("Expected --count between 2 and 5.");
+    throw Error(`Expected --count between ${min} and ${max}.`);
   const count =
     values.count === undefined
       ? min + ((seed + 2) % (max - min + 1))
       : Number(values.count);
-  process.stdout.write(JSON.stringify(generate(seed, count), null, 2) + "\n");
+  process.stdout.write(
+    JSON.stringify(generate(spec, seed, count), null, 2) + "\n",
+  );
 }
 try {
   main();
