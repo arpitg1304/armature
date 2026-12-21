@@ -6,7 +6,15 @@ These are the complete Python proposals from a saved Codex run on the four publi
 
 ## Reproduce the repair
 
-Use matching source checkouts of Armature and [Robotics Agent Skills](https://github.com/arpitg1304/robotics-agent-skills) side by side on macOS or Linux with Node.js 22+ and Python 3.10+. From the Armature root, run
+On macOS or Linux with Git, Python 3.10+ and Node.js 22+ with npm, start from [Robotics Agent Skills](https://github.com/arpitg1304/robotics-agent-skills). One command builds the pinned simulator in a separate cache and opens the replay.
+
+```sh
+git clone https://github.com/arpitg1304/robotics-agent-skills.git
+cd robotics-agent-skills
+python3 harness/bin/rah demo repair --setup
+```
+
+For [headless verification and cache details](https://github.com/arpitg1304/robotics-agent-skills/blob/main/harness/BENCH.md#replay-a-real-policy-repair), see the harness guide. To test an existing Armature checkout alongside the skills repository instead, run these commands from the Armature root.
 
 ```sh
 npm ci
