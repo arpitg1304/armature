@@ -2,7 +2,7 @@ import source from "armature:stress-worker";
 
 // A disposable worker keeps physics, solver state and evaluator information out
 // of the live scene. Reuse the existing embedded simulator bytes, not its state.
-export function evaluateProject(request, { signal } = {}) {
+export function evaluateProject(request, { signal, onProgress } = {}) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
     const url = URL.createObjectURL(
@@ -24,13 +24,15 @@ export function evaluateProject(request, { signal } = {}) {
     const cancel = () => finish(signal.reason);
     const timer = setTimeout(
       () => finish(Error("Trial exceeded the worker time budget.")),
-      50000,
+      request?.op === "branch" ? 300000 : 50000,
     );
     signal?.addEventListener("abort", cancel, { once: true });
     worker.onmessage = ({ data }) =>
-      data.type === "error"
-        ? finish(Error(data.message))
-        : finish(null, data.result);
+      data.type === "progress"
+        ? onProgress?.(data.progress)
+        : data.type === "error"
+          ? finish(Error(data.message))
+          : finish(null, data.result);
     worker.onerror = (e) =>
       finish(Error(e.message || "Could not start the experiment worker."));
     try {

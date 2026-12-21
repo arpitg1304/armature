@@ -1,3 +1,4 @@
+import { workcellPreview } from "../scenes/workcell-parts.js";
 import { filterLibrary, libraryIndex } from "./library-catalog.js";
 import { LIBRARY } from "./library.js";
 
@@ -7,7 +8,7 @@ const initialAngle = Math.PI / 5;
 
 // Orthographic thumbnails share the catalogue's collision geometry. Using
 // Canvas2D here avoids allocating a GPU context for each item in a long list.
-function draw(canvas, spec, angle = initialAngle) {
+function drawProxy(canvas, spec, angle = initialAngle) {
   const ctx = canvas.getContext("2d");
   const w = canvas.width,
     h = canvas.height;
@@ -216,6 +217,8 @@ const template = `
 #sceneLibrary #libraryId{font:12px/1.6 ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere;user-select:all}
 #sceneLibrary dl{margin:14px 0 18px}
 #sceneLibrary dl div{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:9px 0}
+#sceneLibrary #librarySpecs:has(div:nth-child(5)){margin:8px 0 12px}
+#sceneLibrary #librarySpecs:has(div:nth-child(5)) div{padding:5px 0}
 #sceneLibrary dt{font-size:12px;color:var(--muted)}
 #sceneLibrary dd{font-size:12px;margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 #sceneLibrary #libraryAdd{background:var(--lime);color:#15220b;border:none;min-height:44px;margin-top:auto;width:100%;font-size:14px}
@@ -302,6 +305,9 @@ const template = `
 
 // Lead with a mix of shapes rather than eight near-identical cube thumbnails.
 const featured = [
+  "lib_wc_bearing_32_12_10",
+  "lib_wc_socket_2x4",
+  "lib_wc_angle_48_30",
   "lib_cross_medium",
   "lib_tote_small",
   "lib_cell_18650",
@@ -327,6 +333,13 @@ export function openLibrary({ onAdd }) {
   let role = "all",
     selected,
     angle = initialAngle;
+  let workcell;
+  function draw(canvas, spec, angle = initialAngle) {
+    if (spec.workcell) {
+      workcell ??= workcellPreview(window.THREE);
+      workcell.draw(canvas, spec, angle);
+    } else drawProxy(canvas, spec, angle);
+  }
   const categories = [...libraryIndex.categories].sort();
   for (const label of categories) category.add(new Option(label, label));
   const observer = new window.IntersectionObserver(
@@ -389,6 +402,20 @@ export function openLibrary({ onAdd }) {
       ["Friction", spec.friction],
       ["Collider", spec.parts ? spec.parts.length + " boxes" : spec.kind],
     ];
+    if (spec.workcell) {
+      const { features, grasp } = spec.workcell;
+      properties.push(
+        features.bore_m
+          ? [
+              "Grip / bore",
+              millimetres(grasp.span) +
+                " / " +
+                millimetres(features.bore_m) +
+                " mm",
+            ]
+          : ["Grip span", millimetres(grasp.span) + " mm"],
+      );
+    }
     for (const [key, value] of properties) {
       const row = document.createElement("div");
       const dt = document.createElement("dt"),
@@ -501,6 +528,7 @@ export function openLibrary({ onAdd }) {
   el("Close").onclick = () => dialog.close();
   dialog.onkeydown = (e) => e.stopPropagation();
   dialog.onclose = () => {
+    workcell?.dispose();
     observer.disconnect();
     dialog.remove();
   };

@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:pages
+      - run: npm run test:checkpoints
       - run: npx playwright install --with-deps chromium
       - run: npm run test:pages
         env:

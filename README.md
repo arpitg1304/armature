@@ -2,26 +2,43 @@
 
 <p align="center">
   <strong>A browser robotics simulator built for AI agents.</strong><br>
-  Describe a workcell in chat, watch the robot try it and give your agent the first failed check.
+  Build a workcell in chat, run a Python policy and trace a missed grasp to the line that failed.
 </p>
 
 <p align="center">
   <a href="https://arpitg1304.github.io/armature/?view=photoreal"><strong>Open Studio</strong></a> &nbsp; · &nbsp;
-  <a href="https://arpitg1304.github.io/armature/?example=missed-grasp">Fix a missed grasp</a> &nbsp; · &nbsp;
+  <a href="docs/media/policy-repair.mp4">Watch the repair · 50s</a> &nbsp; · &nbsp;
+  <a href="benchmarks/repair/README.md">Reproduce the run</a> &nbsp; · &nbsp;
   <a href="docs/README.md">Documentation</a>
 </p>
 
-<a href="https://arpitg1304.github.io/armature/?view=photoreal">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/photoreal-kitting.png">
-    <img width="100%" src="docs/media/kitting.webp" alt="A simulated Franka Panda transfers three connector blocks onto matching color targets in the kitting cell.">
-  </picture>
-</a>
-<p align="center"><em>Accelerated recording from Studio. Open the cell and press <strong>Run task</strong> to try it in your browser.</em></p>
+<p align="center">
+  <a href="docs/media/policy-repair.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/policy-repair.jpg">
+      <img width="848" src="docs/media/policy-repair.gif" alt="A Panda misses a block, Codex edits the Python grasp and transfer steps between runs, and the policy passes all four development layouts.">
+    </picture>
+  </a>
+</p>
+
+At tick 114, the Panda stopped with its jaws **36 mm** apart around a **32 mm** block. Armature recorded the failed hold. The [Robotics Agent Harness](https://github.com/arpitg1304/robotics-agent-skills/tree/main/harness) gave Codex the evidence to edit the Python policy between trials.
+
+A [grasp retry](benchmarks/repair/retry.py) took the policy from **0/4 to 3/4**. The last layout missed the placement tolerance by 0.3 mm. A [higher transfer path](benchmarks/repair/clearance.py) brought it to **4/4**. These are four public development layouts in simulation. The preview runs at 4×. [Watch all 50 seconds](docs/media/policy-repair.mp4).
+
+## Explore Studio
+
+| Try it | What you can do |
+| --- | --- |
+| [Open the kitting cell](https://arpitg1304.github.io/armature/?view=photoreal) | Press **Run task** to watch the built-in controller sort three parts. [Preview the cell](docs/media/kitting.webp) |
+| [Chat with an agent](#work-with-an-agent) | Review a proposed scene, task and [Python controller](docs/agent-authoring.md#run-a-python-policy-in-studio). |
+| [Build a fixture](docs/agent-authoring.md#machined-fixtures-and-array-loading) | Choose from [207 parts and fixtures](docs/agent-authoring.md#search-and-place-library-objects) and check fit before a run. |
+| [Branch from a checkpoint](docs/checkpoints.md) | Compare alternative motions from a recorded grasp. |
+| [Coordinate two Pandas](docs/dual-panda.md) | Try the kinematic preview with independent grippers and synchronized motion. |
+| [Drive the robot through the screen](#can-an-agent-use-just-the-screen) | Watch Skydive use Pilot or try the same exercise yourself. |
 
 ## Fix a missed grasp
 
-The cube is within reach. The gripper is closing in. Why does the task fail?
+Try a different failure in the browser. The gripper is closing in on the cube when the scripted task stops.
 
 [Run the challenge](https://arpitg1304.github.io/armature/?example=missed-grasp) and watch what happens at **tick 31**. You can try it without an account or a local agent.
 

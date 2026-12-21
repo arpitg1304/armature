@@ -10,6 +10,8 @@ Follow the [two-cube walkthrough](demos.md#build-a-workcell-in-chat) from chat t
 
 | Goal | Start here | What to look for |
 | --- | --- | --- |
+| Replay a policy repair | [Watch the film](media/policy-repair.mp4) or [run the saved edits](../benchmarks/repair/README.md) | A missed grasp, two Python edits and scores on four public layouts |
+| Coordinate two Panda arms | [Dual Panda preview](dual-panda.md) | Independent controls and a synchronized motion sequence |
 | Use a local coding agent | [Chat with Codex](agent-authoring.md#chat-with-codex-inside-studio) or [terminal alternatives](agent-authoring.md#terminal-alternatives) | Inspect, preview, approve, run and diagnose |
 | Review an agent's changes offline | [Try the Agent workspace](agent-authoring.md#try-the-agent-workspace) | A reversible proposal, a 3D comparison and a stage sequence |
 | Evaluate a Python controller | [Run a Python policy](agent-authoring.md#run-a-python-policy-in-studio) | Which observations the policy received and which checks the evaluator applied |
@@ -34,9 +36,10 @@ To load an [example project](../examples/), choose **Setup → Composer → Open
 
 | To explore | Start here |
 | --- | --- |
-| Layout and clearance | Browse [191 parts and fixtures](agent-authoring.md#search-and-place-library-objects), import a mesh or [machine a pocket array](agent-authoring.md#machined-fixtures-and-array-loading). |
+| Layout and clearance | Browse [207 parts and fixtures](agent-authoring.md#search-and-place-library-objects), import a mesh or [machine a pocket array](agent-authoring.md#machined-fixtures-and-array-loading). |
 | Screen-based control | Open **Teach → Pilot → Challenges**. Try [six exercises](pilot.md) with a human or computer-use agent, replay the attempt and export its measured results. |
 | Demonstrations | Use **Teach** for manual control. Record an episode, scrub the replay and [check the exported dataset](validation.md#independent-dataset-checks). |
+| Checkpoint branching | Open **Skill Stress Lab → Branch from checkpoint** to [compare 27 lift and placement policies](checkpoints.md) from the same grasp and test the winner on fresh seeds. |
 | Failure analysis | Reproduce [a missed grasp](examples.md#try-a-reproducible-failure-first), inspect the first failed check and compare a repair across seeds. |
 | Perception | Calibrate [project cameras](agent-authoring.md#save-and-edit-camera-calibration) or try [a pick with RGB-D alone](examples.md#pick-a-block-with-rgb-d-alone). |
 | Computer use | [Watch Skydive sort two cubes](demos.md#drive-the-arm-from-the-screen) and try the same challenge. |

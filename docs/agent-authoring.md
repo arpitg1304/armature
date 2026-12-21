@@ -254,13 +254,31 @@ rotate it. Choose **Add to scene** to place the item in a clear tabletop slot.
 The inspector edits scale, pose, color, mass and friction. **Rest on table**
 realigns an item after resizing. Use **Undo** to remove the last edit.
 
-The library has 123 movable parts and 68 fixed fixtures. Categories include
+The library has 139 movable parts and 68 fixed fixtures. Categories include
 shapes, machined parts, electronics, lab supplies, logistics, household objects,
 profiles, storage, workholding and obstacles. Open fixtures have separate walls,
 supports and floors. A tote can receive parts, a frame has a real opening and a
 pallet has gaps between slats. A named product represents its simplified shape.
 Vials are solid cylinders, and a vise is a fixed fixture. Nominal mass and friction
 are estimates. Check clearance and stability on the selected robot.
+
+Search **Workcell Parts** for 16 industrial components from the [pinned catalog](https://github.com/arpitg1304/workcell-parts/tree/b251cf37275b0082cedc29f478555bdee4c1ee18).
+The 4.7 g spacer is below the 5 g project minimum. The original steel balls retain their IDs.
+An exact search for `lib_wc_bearing_32_12_10` returns a 32 mm sealed bearing with a 12 mm bore.
+Try `lib_wc_pin_118_32` for nominal clearance and `lib_wc_pin_122_32` for interference.
+
+The exact result includes `workcell.grasp` in centered, Y-up local coordinates with
+Z closing, SI dimensions at unit scale, bore or key features, symmetry about Y
+(zero means continuous), model limits and the source revision. Scale positions
+and spans, then rotate into the scene. Candidate grasps need motion validation.
+Box yaw is in radians about Y. The 32 overlapping tangent boxes preserve the
+ring bore. Locating pins use a 24-sided cylinder. Housing cavities and bracket
+slots are visual details. Cannon uses a centered body with diagonal CAD inertia
+and assumed friction. These are geometric handling approximations.
+
+Maintainers can refresh the checked-in conversion with
+`node scripts/sync-workcell-parts.mjs ../workcell-parts` from the Armature root.
+The browser and normal build need no sibling checkout.
 
 Search from the browser or Node with `authoring.searchLibrary({query:"tray",role:"fixture"})`.
 With Studio MCP, call `studio_discover` with the same arguments. Use `query:""`

@@ -31,8 +31,32 @@ try {
   const original = await current();
   await page.click("#buildLibrary");
   await page.locator("#libraryGrid [data-library-id]").first().waitFor();
-  assert.equal(await page.locator("[data-library-id]").count(), 191);
+  assert.equal(await page.locator("[data-library-id]").count(), 207);
   await shot("library-gallery");
+  await page.fill("#librarySearch", "Workcell Parts");
+  assert.equal(await page.locator("[data-library-id]").count(), 16);
+  await page.click('[data-library-id="lib_wc_bearing_32_12_10"]');
+  assert.match(await page.locator("#librarySpecs").innerText(), /12 mm/);
+  await page.locator("#libraryPreview").press("ArrowRight");
+  assert(
+    await page
+      .locator("#libraryAdd")
+      .evaluate(
+        (button) =>
+          button.getBoundingClientRect().bottom <=
+          document.querySelector("#sceneLibrary").getBoundingClientRect()
+            .bottom,
+      ),
+  );
+  await shot("library-industrial");
+  await page.click("#libraryAdd");
+  await page.locator("#sceneLibrary").waitFor({ state: "hidden" });
+  assert.equal(
+    (await current()).entities.at(-1).type,
+    "lib_wc_bearing_32_12_10",
+  );
+  await page.evaluate(() => armature.builder.undo());
+  await page.click("#buildLibrary");
   await page.click('[data-library-role="fixture"]');
   assert.equal(await page.locator("[data-library-id]").count(), 68);
   await page.fill("#librarySearch", "tote");

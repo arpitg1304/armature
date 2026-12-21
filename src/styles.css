@@ -3273,3 +3273,72 @@ header > span {
 
 .driveExampleRow { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) auto; }
 .driveExampleRow select { min-width:0; }
+
+#liftOpen {
+  width: 100%;
+  margin-bottom: 16px;
+  color: #c3ef74;
+}
+#liftPanel {
+  width: min(760px, 94vw);
+  max-height: 88vh;
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 16px;
+  background: #132129;
+  color: #ebf2f4;
+  border: 1px solid #405560;
+  font-variant-numeric: tabular-nums;
+}
+#liftPanel::backdrop {
+  background: #050b10bc;
+}
+#liftPanel .liftBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#liftPanel h2 {
+  font-size: 28px;
+  margin: 16px 0 0;
+}
+#liftPanel p {
+  line-height: 1.55;
+  color: #bbced6;
+}
+#liftPanel [role="status"] {
+  color: #c3ef74;
+}
+#liftPanel [data-summary]:not(:empty) {
+  background: #0c161d;
+  border-radius: 8px;
+  padding: 14px;
+}
+#liftPanel .liftTable {
+  overflow-x: auto;
+}
+#liftPanel table {
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#liftPanel :is(th, td) {
+  text-align: right;
+  border-bottom: 1px solid #32454e;
+  padding: 9px 6px;
+}
+#liftPanel :is(th, td):first-child {
+  text-align: left;
+}
+#liftPanel .pass {
+  color: #c3ef74;
+}
+#liftPanel .fail {
+  color: #ffa789;
+}
+#liftPanel summary {
+  padding: 16px 0;
+  cursor: pointer;
+}

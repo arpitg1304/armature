@@ -1,5 +1,6 @@
+import { hash } from "../experiments/hash.js";
+import { liftExperiment } from "../experiments/lift.js";
 import { authoring } from "./contract.js";
-import { canonical } from "./operations.js";
 import { authoredConfig } from "./config.js";
 import { preflight } from "./preflight.js";
 import { RobotEnvironment, seededRandom } from "../simulation/environment.js";
@@ -25,16 +26,6 @@ export function invalid(message, path = "", code = "invalid_request") {
     ],
     warnings: [],
   };
-}
-async function hash(value) {
-  const data =
-    value instanceof Uint8Array
-      ? value
-      : new TextEncoder().encode(canonical(value));
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest), (n) =>
-    n.toString(16).padStart(2, "0"),
-  ).join("");
 }
 const modelHashes = new Map();
 function modelHash(id) {
@@ -93,9 +84,21 @@ function failure(project, result) {
   return { issue, repairs };
 }
 
-export async function experiment(T, request) {
+export async function experiment(T, request, progress) {
   if (!request || typeof request !== "object" || Array.isArray(request))
     return invalid("Expected a JSON object.");
+  if (["checkpoint", "resume", "branch"].includes(request.op)) {
+    try {
+      return {
+        ok: true,
+        errors: [],
+        warnings: [],
+        ...(await liftExperiment(T, request, progress)),
+      };
+    } catch (error) {
+      return invalid(error.message, "/checkpoint");
+    }
+  }
   const {
     op,
     backend = "cannon",

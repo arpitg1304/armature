@@ -2,6 +2,9 @@
 // and a bottle's filled barrel centre are the authored reference origins.
 export function principalMoments(spec, scale, mass) {
   const factor = mass * scale * scale;
+  // Workcell Parts provides diagonal CAD moments about the bounds midpoint
+  // per unit mass. Do not integrate overlapping contact proxies.
+  if (spec.workcell) return spec.moments.map((v) => v * factor);
   // Library parts have disjoint, uniform-density boxes symmetric about
   // the body axes. Sum centroid moments and parallel-axis contributions.
   if (spec.library && spec.kind === "compound") {

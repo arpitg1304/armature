@@ -98,3 +98,34 @@ verify(generate(4294967295, "--count", "2"), 2);
 console.log(
   "PASS mixed-width-v1 generation, project round-trip, placement objective, bounds and CLI validation",
 );
+
+function shifted(seed) {
+  const result = invoke("shifted-blocks-v1", "--seed", String(seed));
+  assert.equal(result.status, 0, result.stderr);
+  const project = JSON.parse(result.stdout);
+  verify(project, 3);
+  return project.entities;
+}
+const fixed = shifted(42);
+for (const seed of [43, 44, 45]) assert.deepEqual(shifted(seed), fixed);
+const shiftedA = shifted(500);
+assert.deepEqual(shiftedA, shifted(500));
+assert.notDeepEqual(shiftedA, shifted(501));
+for (const entity of shiftedA) {
+  const original = fixed.find((e) => e.id === entity.id);
+  if (entity.role === "part") {
+    const [x, y, z] = entity.position;
+    assert.equal(original.position[0], 0.025);
+    assert(x >= -0.065 && x <= -0.03);
+    assert.equal(y, original.position[1]);
+    assert(Math.abs(z - original.position[2]) <= 0.015001);
+    assert.deepEqual({ ...entity, position: original.position }, original);
+  } else assert.deepEqual(entity, original);
+}
+assert.equal(
+  invoke("shifted-blocks-v1", "--seed", "42", "--count", "4").status,
+  1,
+);
+console.log(
+  "PASS shifted-blocks-v1 fixed development layout and disjoint pickup positions",
+);

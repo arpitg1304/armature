@@ -9,14 +9,14 @@ import {
   createObjectVisual,
   addObjectCollisionShapes,
 } from "../src/simulation/objects.js";
-import { re as Body } from "../vendor/cannon-es.js";
+import { K1 as World, re as Body } from "../vendor/cannon-es.js";
 
 const context = vm.createContext({ console: { warn() {}, log() {} } });
 vm.runInContext(await readFile("vendor/three.min.js", "utf8"), context);
 const T = context.THREE;
 const library = api.discover().assets.library;
-assert.equal(library.count, 191);
-assert.equal(library.categories.length, 10);
+assert.equal(library.count, 207);
+assert.equal(library.categories.length, 11);
 assert.deepEqual(
   api.searchLibrary({ query: "cube 40mm" }).items.map((x) => x.type),
   ["lib_cube_40"],
@@ -66,6 +66,8 @@ for (const { type, role, dimensions, shapes } of all) {
   assert.equal(body.shapes.length, shapes, type);
   const mesh = createObjectVisual(T, spec, item.color);
   mesh.scale.setScalar(scale);
+  // The pinned CAD tessellation permits 20 microns of visual deviation.
+  const visualTolerance = item.workcell ? 20e-6 * scale : 1e-6;
   const visual = new T.Box3().setFromObject(mesh);
   for (const [axis, index] of [
     ["x", 0],
@@ -73,14 +75,14 @@ for (const { type, role, dimensions, shapes } of all) {
     ["z", 2],
   ]) {
     const extent = (dimensions[index] * scale) / 2;
-    for (const bound of [
-      body.aabb.upperBound[axis],
-      -body.aabb.lowerBound[axis],
-      visual.max[axis],
-      -visual.min[axis],
+    for (const [bound, tolerance] of [
+      [body.aabb.upperBound[axis], 1e-6],
+      [-body.aabb.lowerBound[axis], 1e-6],
+      [visual.max[axis], visualTolerance],
+      [-visual.min[axis], visualTolerance],
     ])
       assert(
-        Math.abs(bound - extent) < 1e-6,
+        Math.abs(bound - extent) < tolerance,
         type + " " + axis + " " + bound + " vs " + extent,
       );
     assert(
@@ -99,7 +101,24 @@ for (const { type, role, dimensions, shapes } of all) {
   ]) {
     const half = (dimensions[index] * scale) / 2;
     assert(Math.abs(body.aabb.upperBound[axis] - half) < 1e-6, type);
-    assert(Math.abs(rotated.max[axis] - half) < 1e-6, type);
+    assert(Math.abs(rotated.max[axis] - half) < visualTolerance, type);
+  }
+  if (item.workcell) {
+    const exact = api.searchLibrary({ query: type }).items[0];
+    assert.deepEqual(exact.workcell, item.workcell);
+    assert.deepEqual(exact.workcell.grasp.closing, [0, 0, 1]);
+    assert.equal(exact.workcell.grasp.span, dimensions[2]);
+    assert.equal(
+      mesh.children.reduce((n, m) => n + m.geometry.index.count / 3, 0) > 100,
+      true,
+    );
+    for (const [i, axis] of ["x", "y", "z"].entries())
+      assert(
+        Math.abs(
+          body.inertia[axis] - item.moments[i] * item.mass * scale ** 2,
+        ) < 1e-12,
+      );
+    continue;
   }
   if (!item.parts) continue;
   for (const [i, a] of item.parts.entries()) {
@@ -204,3 +223,36 @@ assert.equal(api.evaluateFastening("screw", [-90, 1440]).seated, true);
 assert.equal(api.evaluateFastening("screw", [2000, -90]).gap, 0.25);
 assert.throws(() => api.evaluateFastening("screw", [NaN]));
 assert.throws(() => api.evaluateFastening("unknown", []));
+
+// Probe the same centered, offset and oversized pin pairs as Workcell Parts.
+for (const [id, spec] of Object.entries(LIBRARY)) {
+  const bore = spec.workcell?.features.bore_m;
+  if (!bore) continue;
+  for (const delta of [-2, 2]) {
+    const world = new World();
+    const ring = new Body({ mass: 0 }),
+      pin = new Body({ mass: 0.01 });
+    addObjectCollisionShapes(ring, getObjectSpec(id), 1);
+    addObjectCollisionShapes(
+      pin,
+      getObjectSpec("lib_wc_pin_" + (Math.round(bore * 10000) + delta) + "_32"),
+      1,
+    );
+    world.addBody(ring);
+    world.addBody(pin);
+    function contact(offset, y) {
+      pin.position.set(offset, y, 0);
+      const hits = [];
+      world.narrowphase.getContacts([ring], [pin], world, hits, [], [], []);
+      return hits.length > 0;
+    }
+    if (delta < 0) {
+      for (let k = 0; k <= 24; k++)
+        assert(
+          !contact(0, (0.017 + spec.height / 2) * (1 - k / 24)),
+          id + " clear",
+        );
+      assert(contact(0.00035, 0), id + " lateral interference");
+    } else assert(contact(0, 0), id + " oversized");
+  }
+}

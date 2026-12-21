@@ -233,3 +233,57 @@ export function policyRuntime({ readBudget } = {}) {
     busy: () => !!(running || (ticket && ticket.expires > Date.now())),
   };
 }
+
+// The browser sends only a report. The fixed CLI returns a draft on stdout,
+// without writing files or executing the generated code.
+export function derivePolicy(report) {
+  const cli = resolve(dirname(runner), "../bin/rah");
+  if (!existsSync(cli))
+    throw Error(
+      "Set ARMATURE_RAH_HOME to a matching robotics-agent-skills checkout.",
+    );
+  if (report?.format !== "armature-pilot-v1")
+    throw Error("Select an exported Pilot JSON file.");
+  return new Promise((accept, reject) => {
+    const child = spawn(
+      process.env.ARMATURE_PYTHON || "python3",
+      ["-I", "-S", "-B", cli, "derive", "-", "--out", "-", "--armature", home],
+      {
+        cwd: home,
+        timeout: 35000,
+        env: {
+          PATH: [
+            dirname(process.execPath),
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/usr/bin",
+            "/bin",
+          ].join(":"),
+        },
+        stdio: ["pipe", "pipe", "ignore"],
+      },
+    );
+    let output = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+    });
+    child.on("error", reject);
+    child.stdin.on("error", reject);
+    child.stdin.end(JSON.stringify(report));
+    child.on("close", (code) => {
+      try {
+        const result = JSON.parse(output);
+        if (code === 0 && result.ok && typeof result.source === "string")
+          accept(result);
+        else reject(Error(result.error || "Pilot replay failed."));
+      } catch {
+        reject(
+          Error(
+            "Could not derive a policy. Check the harness version and rebuild Studio.",
+          ),
+        );
+      }
+    });
+  });
+}

@@ -134,6 +134,46 @@ function installLightingTask(s) {
       );
     }));
 }
+// The standalone policy spectator has no controls or live simulation, but
+// shares the factory preset and material response of the Studio workspace.
+export function applyStageLighting(
+  T,
+  scene,
+  keyLight,
+  cell,
+  preset = LIGHTING_PRESETS.factory,
+  on = true,
+) {
+  const { keyPosition, keyColor, workBrightness, roomFill } = preset;
+  keyLight.position.fromArray(keyPosition);
+  keyLight.color.setRGB(...keyColor);
+  scene.traverse((node) => {
+    if (node.isLight) {
+      const base = (node.userData.originalLightIntensity ??= node.intensity);
+      node.intensity =
+        node === keyLight || cell?.children.includes(node)
+          ? on
+            ? base * workBrightness
+            : 0
+          : base * roomFill;
+    }
+    if (!node.isMesh) return;
+    for (const material of [node.material].flat()) {
+      if ("envMapIntensity" in material)
+        material.envMapIntensity = on
+          ? 0.7 + 0.3 * workBrightness
+          : 0.12 + 0.25 * roomFill;
+    }
+  });
+  const diffuser = cell?.getObjectByName("Task light diffuser");
+  if (diffuser) {
+    diffuser.material.emissive = new T.Color("#fff3ce");
+    diffuser.material.emissiveIntensity = on ? 0.55 * workBrightness : 0;
+    diffuser.material.color
+      .setRGB(0.88, 0.94, 0.87)
+      .multiplyScalar(on ? 1 : 0.2);
+  }
+}
 function createLightingLab({
   T: s,
   scene: e,
@@ -209,37 +249,17 @@ function createLightingLab({
     };
   }
   function J() {
-    (r.position.fromArray(O),
-      r.color.setRGB(...D),
-      o && (o.toneMappingExposure = 1.12 * 2 ** L),
+    applyStageLighting(
+      s,
+      e,
+      r,
+      n(),
+      { keyPosition: O, keyColor: D, workBrightness: p, roomFill: b },
+      f,
+    );
+    (o && (o.toneMappingExposure = 1.12 * 2 ** L),
       h && (h.toneMappingExposure = 1.12 * 2 ** g),
       t()?.config && (t().config.lighting = $()),
-      e.traverse((xe) => {
-        var me;
-        if (
-          (xe.isLight &&
-            ((me = xe.userData).originalLightIntensity ??
-              (me.originalLightIntensity = xe.intensity),
-            xe === r
-              ? (xe.intensity = f ? 4 * p : 0)
-              : n()?.children.includes(xe)
-                ? (xe.intensity = f
-                    ? xe.userData.originalLightIntensity * p
-                    : 0)
-                : (xe.intensity = xe.userData.originalLightIntensity * b)),
-          xe.isMesh)
-        ) {
-          let Le = Array.isArray(xe.material) ? xe.material : [xe.material];
-          for (let Se of Le)
-            "envMapIntensity" in Se &&
-              (Se.envMapIntensity = f ? 0.7 + 0.3 * p : 0.12 + 0.25 * b);
-        }
-      }));
-    let se = n()?.getObjectByName("Task light diffuser");
-    (se &&
-      ((se.material.emissive = new s.Color("#fff3ce")),
-      (se.material.emissiveIntensity = f ? 0.55 * p : 0),
-      se.material.color.setRGB(0.88, 0.94, 0.87).multiplyScalar(f ? 1 : 0.2)),
       (d("workLights").checked = f),
       (d("workBrightnessValue").textContent = Math.round(p * 100) + "%"),
       (d("roomBrightnessValue").textContent = Math.round(b * 100) + "%"),

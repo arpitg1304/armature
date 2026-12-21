@@ -12,6 +12,7 @@ import { createStateView } from "./simulation/state-view.js";
 import { initializeSidebar, syncContacts } from "./ui/sidebar.js";
 import { createSimulation } from "./simulation/backend.js";
 import { CONTROL_HZ, CONTROL_DT } from "./simulation/runtime.js";
+import { createStage } from "./scenes/stage.js";
 import { createStudioDisplay } from "./scenes/studio-display.js";
 import { createWorkspaceComfort } from "./ui/workspace-comfort.js";
 import { createStudioFeedback, notifyStudio } from "./ui/studio-feedback.js";
@@ -68,22 +69,12 @@ try {
     u
   );
 }
-(renderer.setPixelRatio(Math.min(devicePixelRatio, 2)),
-  (renderer.shadowMap.enabled = !0),
-  (renderer.shadowMap.type = T.PCFSoftShadowMap),
-  (renderer.toneMapping = T.ACESFilmicToneMapping),
-  (renderer.toneMappingExposure = 1.12),
-  element("canvas").appendChild(renderer.domElement));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+element("canvas").appendChild(renderer.domElement);
 var scene = new T.Scene();
-((scene.background = new T.Color("#28333e")),
-  (scene.fog = new T.FogExp2("#28333e", 0.035)));
 var viewCamera = new T.PerspectiveCamera(40, 1, 0.05, 100),
   material = (u, a = 0, l = 0.4) =>
-    new T.MeshStandardMaterial({ color: u, metalness: a, roughness: l }),
-  Jz = material("#e6e7e2", 0.55, 0.26),
-  H2 = material("#182126", 0.6, 0.28),
-  P2 = material("#a8b6be", 0.85, 0.23),
-  _z = material("#b5df65", 0.3, 0.3);
+    new T.MeshStandardMaterial({ color: u, metalness: a, roughness: l });
 function addMesh(u, a, l = scene) {
   let v = new T.Mesh(u, a);
   return ((v.castShadow = !0), (v.receiveShadow = !0), l.add(v), v);
@@ -92,69 +83,10 @@ function addBox(u, a, l, v, m, x, w, z = scene) {
   let j = addMesh(new T.BoxGeometry(u, a, l), v, z);
   return (j.position.set(m, x, w), j);
 }
-function addCylinder(u, a, l, v, m, x, w = scene) {
-  let z = addMesh(new T.CylinderGeometry(u, u, a, 48), l, w);
-  return (z.position.set(v, m, x), z);
-}
-scene.add(new T.HemisphereLight(14544895, 3813413, 2));
-function addLight(u, a, l, v, m) {
-  let x = new T.DirectionalLight(v, m);
-  return (x.position.set(u, a, l), scene.add(x), x);
-}
-var keyLight = addLight(1, 5, 3, 16773599, 4);
-((keyLight.castShadow = !0),
-  keyLight.shadow.mapSize.set(2048, 2048),
-  Object.assign(keyLight.shadow.camera, {
-    left: -4,
-    right: 4,
-    top: 4,
-    bottom: -4,
-    near: 0.1,
-    far: 15,
-  }),
-  (keyLight.shadow.bias = -25e-5),
-  (keyLight.shadow.normalBias = 0.018),
-  (keyLight.shadow.radius = 4),
-  addLight(-3, 2, -2, 10013439, 2.2));
-var environmentScene = new T.Scene();
-environmentScene.background = new T.Color("#71818d");
-for (let [u, a, l, v, m, x] of [
-  [0, 4, 0, 7, 0.1, 4],
-  [-4, 1, 0, 0.1, 3, 5],
-  [1, 1, -4, 3, 2, 0.1],
-])
-  addBox(
-    v,
-    m,
-    x,
-    new T.MeshBasicMaterial({ color: "#eef5ff" }),
-    u,
-    a,
-    l,
-    environmentScene,
-  );
-var environmentGenerator = new T.PMREMGenerator(renderer),
-  environmentMap = environmentGenerator.fromScene(environmentScene, 0.08);
-scene.environment = environmentMap.texture;
-var floorMaterial = material("#303b42", 0.25, 0.6),
-  benchMaterial = material("#77868b", 0.65, 0.35);
-addBox(30, 0.15, 30, floorMaterial, 0, -1.05, 0);
-var legacyWorkbench = new T.Group();
-scene.add(legacyWorkbench);
+const stage = createStage(T, renderer, scene);
+const { keyLight } = stage;
 var kittingCell = null,
   industrialBench = null;
-(addBox(2.8, 0.13, 1.85, benchMaterial, 0, -0.065, 0, legacyWorkbench),
-  addBox(2.86, 0.05, 1.9, H2, 0, -0.15, 0, legacyWorkbench));
-for (let u of [-1.2, 1.2])
-  for (let a of [-0.7, 0.7])
-    addBox(0.09, 0.85, 0.09, P2, u, -0.59, a, legacyWorkbench);
-var floorGrid = new T.GridHelper(20, 40, 5662064, 4279380);
-((floorGrid.position.y = -0.968), scene.add(floorGrid));
-for (let u = -1.2; u <= 1.2; u += 0.2)
-  for (let a = -0.75; a <= 0.75; a += 0.2)
-    addCylinder(0.009, 0.002, H2, u, 0.002, a, legacyWorkbench);
-var backgroundGroup = new T.Group();
-scene.add(backgroundGroup);
 var robotDatasets = new Map(),
   downloadedFrameCounts = new Map(),
   environment = createSimulation(T);
@@ -361,57 +293,10 @@ function applySceneTheme() {
       (kittingCell.userData.framedRobot = environment.model.id),
       updateViewCamera()),
     kittingCell && (kittingCell.visible = u),
-    (legacyWorkbench.visible = !u && !industrial),
     (renderer.toneMappingExposure = captureRenderer.toneMappingExposure =
       industrial ? 1 : u ? 0.88 : 1.12),
-    (keyLight.shadow.normalBias = u || industrial ? 0.002 : 0.018),
-    (keyLight.shadow.bias = u || industrial ? -3e-5 : -25e-5));
-  let a = u || industrial ? 1.6 : 4;
-  (Object.assign(keyLight.shadow.camera, {
-    left: -a,
-    right: a,
-    top: a,
-    bottom: -a,
-  }),
-    keyLight.shadow.camera.updateProjectionMatrix(),
+    stage.setTheme(element("scene").value),
     (element("cellNote").hidden = !u));
-  let l = {
-      industrial: ["#192430", "#485766", "#202e38", 0xfff5eb],
-      kitting: ["#253338", "#71818a", "#303b42", 16773599],
-      lab: ["#273842", "#71818a", "#303b42", 16773599],
-      factory: ["#343b3d", "#646e72", "#323638", 16768942],
-      kitchen: ["#485352", "#c2c8c3", "#515754", 16774879],
-      mars: ["#643e31", "#888077", "#754734", 16756864],
-    },
-    v = l[element("scene").value];
-  (scene.background.set(v[0]),
-    scene.fog.color.set(v[0]),
-    benchMaterial.color.set(v[1]),
-    floorMaterial.color.set(v[2]),
-    keyLight.color.set(v[3]),
-    backgroundGroup.clear());
-  for (let m = -2; m <= 2; m++)
-    (addBox(0.055, 3, 0.08, P2, m * 1.8, 0.5, -3.3, backgroundGroup),
-      addBox(
-        1.72,
-        2.8,
-        0.08,
-        material(v[0], 0.3, 0.45),
-        m * 1.8 + 0.9,
-        0.5,
-        -3.38,
-        backgroundGroup,
-      ),
-      addBox(
-        1.3,
-        0.045,
-        0.035,
-        new T.MeshBasicMaterial({ color: 12837867 }),
-        m * 1.8 + 0.9,
-        1.8,
-        -3.29,
-        backgroundGroup,
-      ));
   element("title").textContent = element("scene").selectedOptions[0].text;
 }
 function readSceneConfig() {
@@ -1600,8 +1485,8 @@ var yieldTraining = () => new Promise((u) => setTimeout(u, 0));
   (window.armature = {
     authoring,
     evaluateProject,
-    createPolicyView: (canvas, project) =>
-      policyView(T, geometryCache, canvas, project),
+    createPolicyView: (canvas, project, options) =>
+      policyView(T, geometryCache, canvas, project, options),
     version: "0.1.0",
     robots: Object.keys(ROBOT_MODELS),
     get spec() {
@@ -2147,15 +2032,17 @@ const drawWorkspace = globalThis.ARMATURE_TEST
       T,
       renderer,
       scene,
-      keyLight,
-      floorGrid,
-      floorMaterial,
-      generator: environmentGenerator,
+      ...stage,
       isReplay: () => !!replay || stateView.active,
       getObjects: () => stateView.objects ?? objectVisuals,
       getFixtures: () => stateView.active ? [] : fixtureVisuals,
       getRobot: () => stateView.robot ?? environment,
-      getCell: () => (industrialBench?.visible ? industrialBench : kittingCell),
+      getCell: () =>
+        stage.table.visible
+          ? stage.table
+          : industrialBench?.visible
+            ? industrialBench
+            : kittingCell,
     });
 var previousFrameTime = performance.now(),
   previousCaptureTime = 0;

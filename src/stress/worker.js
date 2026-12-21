@@ -96,7 +96,9 @@ self.onmessage = ({ data: H }) => {
   try {
     if (H.type === "experiment") {
       const handle = H.request?.op === "compare" ? compare : experiment;
-      handle(THREE, H.request).then(
+      handle(THREE, H.request, (progress) =>
+        self.postMessage({ type: "progress", progress }),
+      ).then(
         (result) => self.postMessage({ type: "result", result }),
         (error) => self.postMessage({ type: "error", message: error.message }),
       );
